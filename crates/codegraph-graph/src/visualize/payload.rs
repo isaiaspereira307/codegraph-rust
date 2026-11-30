@@ -1,7 +1,8 @@
-// ABOUTME: Full-graph visualize payload {nodes, edges, stats, flows, communities} read from SQLite.
+// ABOUTME: Visualize payload {nodes, edges, stats, flows, communities} read from SQLite, cut to a neighbourhood when seeded.
 // ABOUTME: Port of export_graph_data (no seed), node_to_dict, edge_to_dict, get_stats, get_flows, get_communities.
 
 use super::names::{NameEntry, NameIndex, resolve_target};
+use super::neighbourhood::extract;
 use super::{NeighbourhoodSpec, VisualizeError};
 use crate::analysis::sanitize_name;
 use crate::graph_query::GraphQuery;
@@ -11,21 +12,19 @@ use rusqlite::{Connection, OptionalExtension, Row};
 use serde_json::{Map, Value, json};
 use std::collections::HashSet;
 
-/// The CRG `visualize` payload. With an inactive `spec` it covers the whole graph.
+/// The CRG `visualize` payload. With an inactive `spec` it covers the whole graph;
+/// with a seed it is the neighbourhood the spec describes (see `neighbourhood::extract`).
 ///
-/// Nodes come out in the CRG's order (files sorted, each file's rows by id, first
-/// qualified name wins) and edges by id. The order is part of the output:
-/// `aggregate_file` gives each file the community of its first node. Edges whose
-/// source or target resolves to no node (or to an empty name) are dropped, as in the CRG.
+/// The spec is validated first, seeded or not, as the CRG does. Nodes come out in the
+/// CRG's order (files sorted, each file's rows by id, first qualified name wins) and
+/// edges by id. The order is part of the output: `aggregate_file` gives each file the
+/// community of its first node. Edges whose source or target resolves to no node (or
+/// to an empty name) are dropped, as in the CRG.
 pub async fn export_graph_data(
     query: &GraphQuery,
     spec: &NeighbourhoodSpec,
 ) -> Result<Value, VisualizeError> {
-    if spec.is_active() {
-        return Err(VisualizeError::InvalidArgs(
-            "seeded views not implemented yet".into(),
-        ));
-    }
+    let spec = spec.validate()?;
     let payload = query
         .store()
         .with_conn(|conn| {
@@ -34,7 +33,10 @@ pub async fn export_graph_data(
             full_payload(&tx)
         })
         .await?;
-    Ok(payload)
+    if !spec.is_active() {
+        return Ok(payload);
+    }
+    extract(payload, &spec)
 }
 
 fn full_payload(conn: &Connection) -> Result<Value> {

@@ -9,7 +9,10 @@ mod payload;
 pub use aggregate::{
     RenderMode, aggregate_community, aggregate_file, has_community_data, resolve_auto_mode,
 };
-pub use neighbourhood::NeighbourhoodSpec;
+pub use neighbourhood::{
+    MAX_PATH_VISITS, NeighbourhoodSpec, PATH_EDGE_KINDS, STRUCTURAL_EDGE_KINDS, SeedReport,
+    seed_report,
+};
 pub use payload::export_graph_data;
 
 /// Above this many nodes `auto` mode aggregates instead of drawing the full graph.

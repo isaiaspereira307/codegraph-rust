@@ -1,0 +1,12 @@
+{
+ "missing_file": "no indexed file matches: nope/*.py",
+ "missing_flow": "no execution flow matches 'zzz_no_flow'; run 'code-review-graph postprocess' to detect flows",
+ "missing_symbol": "no node in the graph matches symbol 'no_such_symbol'; pass a qualified name such as 'pkg/mod.py::func'",
+ "negative_depth": "depth must be >= 0, got -1",
+ "path_from_only": "--path-from and --path-to must be given together",
+ "path_over_budget": "max-nodes 2 is below the 4 nodes on the path from /tmp/cgviz.SVKXpt/python/tests/test_core.py::TestChild.setUp to /tmp/cgviz.SVKXpt/python/app/core.py::Base; raise it to at least 4",
+ "render_depth_past_depth": "render-depth 2 exceeds depth 1; the payload stops at hop 1",
+ "unseeded_path_to_only": "--path-from and --path-to must be given together",
+ "unseeded_zero_max_nodes": "max-nodes must be >= 1, got 0",
+ "zero_max_nodes": "max-nodes must be >= 1, got 0"
+}

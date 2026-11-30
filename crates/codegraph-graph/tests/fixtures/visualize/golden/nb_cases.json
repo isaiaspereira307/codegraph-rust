@@ -1,0 +1,112 @@
+{
+ "errors": {
+  "missing_file": {
+   "seed_files": [
+    "nope/*.py"
+   ]
+  },
+  "missing_flow": {
+   "seed_flow": "zzz_no_flow"
+  },
+  "missing_symbol": {
+   "seed_symbols": [
+    "no_such_symbol"
+   ]
+  },
+  "negative_depth": {
+   "depth": -1,
+   "seed_symbols": [
+    "/tmp/cgviz.SVKXpt/python/app/core.py::Base.run"
+   ]
+  },
+  "path_from_only": {
+   "path_from": "/tmp/cgviz.SVKXpt/python/app/core.py::Base.run"
+  },
+  "path_over_budget": {
+   "max_nodes": 2,
+   "path_from": "/tmp/cgviz.SVKXpt/python/tests/test_core.py::TestChild.setUp",
+   "path_to": "/tmp/cgviz.SVKXpt/python/app/core.py::Base"
+  },
+  "render_depth_past_depth": {
+   "depth": 1,
+   "render_depth": 2,
+   "seed_symbols": [
+    "/tmp/cgviz.SVKXpt/python/app/core.py::Base.run"
+   ]
+  },
+  "unseeded_path_to_only": {
+   "path_to": "/tmp/cgviz.SVKXpt/python/app/core.py::Base.run"
+  },
+  "unseeded_zero_max_nodes": {
+   "max_nodes": 0
+  },
+  "zero_max_nodes": {
+   "max_nodes": 0,
+   "seed_symbols": [
+    "/tmp/cgviz.SVKXpt/python/app/core.py::Base.run"
+   ]
+  }
+ },
+ "views": {
+  "bare_name": {
+   "seed_symbols": [
+    "build",
+    "core.py::inner"
+   ]
+  },
+  "budget": {
+   "depth": 2,
+   "max_nodes": 5,
+   "render_depth": 1,
+   "seed_symbols": [
+    "/tmp/cgviz.SVKXpt/python/app/core.py::Base.run"
+   ]
+  },
+  "budget_seeds": {
+   "max_nodes": 5,
+   "seed_files": [
+    "/tmp/cgviz.SVKXpt/python/app/*.py"
+   ]
+  },
+  "file_glob": {
+   "seed_files": [
+    "/tmp/cgviz.SVKXpt/python/app/*.py"
+   ]
+  },
+  "flow": {
+   "seed_flow": "main"
+  },
+  "mixed": {
+   "depth": 0,
+   "seed_flow": "outer",
+   "seed_symbols": [
+    "inner"
+   ]
+  },
+  "path": {
+   "path_from": "/tmp/cgviz.SVKXpt/python/tests/test_core.py::TestChild.setUp",
+   "path_to": "/tmp/cgviz.SVKXpt/python/app/core.py::Base"
+  },
+  "path_none": {
+   "path_from": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs::main",
+   "path_to": "/tmp/cgviz.SVKXpt/python/app/core.py::decorated"
+  },
+  "path_undirected": {
+   "path_from": "/tmp/cgviz.SVKXpt/python/app/core.py::Base",
+   "path_to": "/tmp/cgviz.SVKXpt/python/tests/test_core.py::TestChild.setUp"
+  },
+  "symbol_d1": {
+   "depth": 1,
+   "seed_symbols": [
+    "/tmp/cgviz.SVKXpt/python/app/core.py::Base.run"
+   ]
+  },
+  "symbol_d2": {
+   "depth": 2,
+   "render_depth": 1,
+   "seed_symbols": [
+    "/tmp/cgviz.SVKXpt/python/app/core.py::Base.run"
+   ]
+  }
+ }
+}

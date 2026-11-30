@@ -35,6 +35,61 @@ from code_review_graph.graph import GraphStore
 from code_review_graph.visualization import _aggregate_community, _aggregate_file, export_graph_data
 
 
+# Seeds of the fixture (its files were indexed under /tmp/cgviz.SVKXpt, stored absolute).
+ROOT = "/tmp/cgviz.SVKXpt"
+CORE = f"{ROOT}/python/app/core.py"
+SYMBOL = f"{CORE}::Base.run"
+
+# Seeded views, written to nb_<case>.json as export_graph_data(store, **kwargs).
+NEIGHBOURHOOD_CASES: dict[str, dict] = {
+    "symbol_d1": {"seed_symbols": [SYMBOL], "depth": 1},
+    "symbol_d2": {"seed_symbols": [SYMBOL], "depth": 2, "render_depth": 1},
+    "file_glob": {"seed_files": [f"{ROOT}/python/app/*.py"]},
+    # The flow of highest criticality, by name.
+    "flow": {"seed_flow": "main"},
+    # A directed route of three hops (CALLS, CALLS, INHERITS).
+    "path": {
+        "path_from": f"{ROOT}/python/tests/test_core.py::TestChild.setUp",
+        "path_to": f"{CORE}::Base",
+    },
+    # The same pair reversed: only the undirected fallback connects them.
+    "path_undirected": {
+        "path_from": f"{CORE}::Base",
+        "path_to": f"{ROOT}/python/tests/test_core.py::TestChild.setUp",
+    },
+    # `decorated` has no CALLS/IMPORTS_FROM/INHERITS edge: no route either way.
+    "path_none": {
+        "path_from": f"{ROOT}/rust-imports/app/src/main.rs::main",
+        "path_to": f"{CORE}::decorated",
+    },
+    # Outer hops trimmed (truncated), then a seed set larger than the cap (seeds_dropped).
+    "budget": {"seed_symbols": [SYMBOL], "depth": 2, "render_depth": 1, "max_nodes": 5},
+    "budget_seeds": {"seed_files": [f"{ROOT}/python/app/*.py"], "max_nodes": 5},
+    # A bare name with several matches, and a file::name suffix.
+    "bare_name": {"seed_symbols": ["build", "core.py::inner"]},
+    "mixed": {"seed_symbols": ["inner"], "seed_flow": "outer", "depth": 0},
+}
+
+# Arguments export_graph_data rejects, written to nb_errors.json as {case: str(exc)}.
+ERROR_CASES: dict[str, dict] = {
+    "missing_symbol": {"seed_symbols": ["no_such_symbol"]},
+    "missing_file": {"seed_files": ["nope/*.py"]},
+    "missing_flow": {"seed_flow": "zzz_no_flow"},
+    "path_from_only": {"path_from": SYMBOL},
+    "negative_depth": {"seed_symbols": [SYMBOL], "depth": -1},
+    "zero_max_nodes": {"seed_symbols": [SYMBOL], "max_nodes": 0},
+    "render_depth_past_depth": {"seed_symbols": [SYMBOL], "depth": 1, "render_depth": 2},
+    # Validated without seeds too.
+    "unseeded_zero_max_nodes": {"max_nodes": 0},
+    "unseeded_path_to_only": {"path_to": SYMBOL},
+    "path_over_budget": {
+        "path_from": f"{ROOT}/python/tests/test_core.py::TestChild.setUp",
+        "path_to": f"{CORE}::Base",
+        "max_nodes": 2,
+    },
+}
+
+
 def write_json(out_dir: Path, name: str, data: object) -> None:
     text = json.dumps(data, sort_keys=True, default=str, indent=1)
     (out_dir / name).write_text(text + "\n", encoding="utf-8")
@@ -57,6 +112,22 @@ def main() -> int:
             write_json(out_dir, "full.json", full)
             write_json(out_dir, "community.json", _aggregate_community(full))
             write_json(out_dir, "file.json", _aggregate_file(full))
+            for case, kwargs in NEIGHBOURHOOD_CASES.items():
+                write_json(out_dir, f"nb_{case}.json", export_graph_data(store, **kwargs))
+            errors = {}
+            for case, kwargs in ERROR_CASES.items():
+                try:
+                    export_graph_data(store, **kwargs)
+                except ValueError as exc:  # SeedResolutionError is a ValueError
+                    errors[case] = str(exc)
+                else:
+                    raise SystemExit(f"error case {case!r} did not raise")
+            write_json(out_dir, "nb_errors.json", errors)
+            # The arguments themselves, so the Rust tests build the very same specs.
+            write_json(
+                out_dir, "nb_cases.json",
+                {"views": NEIGHBOURHOOD_CASES, "errors": ERROR_CASES},
+            )
         finally:
             store.close()
     return 0

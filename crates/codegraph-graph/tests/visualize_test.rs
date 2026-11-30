@@ -4,8 +4,8 @@
 use codegraph_graph::graph_query::GraphQuery;
 use codegraph_graph::sqlite_store::SqliteGraphStore;
 use codegraph_graph::visualize::{
-    NeighbourhoodSpec, RenderMode, aggregate_community, aggregate_file, export_graph_data,
-    has_community_data, resolve_auto_mode,
+    NeighbourhoodSpec, RenderMode, SeedReport, aggregate_community, aggregate_file,
+    export_graph_data, has_community_data, resolve_auto_mode, seed_report,
 };
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -222,16 +222,190 @@ async fn payload_reports_a_broken_metadata_table() {
     );
 }
 
-#[tokio::test]
-async fn seeded_spec_is_not_implemented_yet() {
+/// `export_graph_data(store, **kwargs)` arguments as a spec; `None` when a value
+/// cannot be expressed in Rust (a negative count, which `usize` rules out).
+fn spec_from_kwargs(kwargs: &Value) -> Option<NeighbourhoodSpec> {
+    let strings = |key: &str| -> Vec<String> {
+        kwargs[key]
+            .as_array()
+            .map(|a| a.iter().map(|v| v.as_str().unwrap().to_string()).collect())
+            .unwrap_or_default()
+    };
+    let string = |key: &str| kwargs[key].as_str().map(str::to_string);
+    let count = |key: &str| -> Option<Option<usize>> {
+        match kwargs.get(key) {
+            None | Some(Value::Null) => Some(None),
+            Some(v) => usize::try_from(v.as_i64().unwrap()).ok().map(Some),
+        }
+    };
+    let defaults = NeighbourhoodSpec::default();
+    Some(NeighbourhoodSpec {
+        seed_symbols: strings("seed_symbols"),
+        seed_files: strings("seed_files"),
+        seed_flow: string("seed_flow"),
+        path_from: string("path_from"),
+        path_to: string("path_to"),
+        depth: count("depth")?.unwrap_or(defaults.depth),
+        render_depth: count("render_depth")?,
+        max_nodes: count("max_nodes")?.unwrap_or(defaults.max_nodes),
+    })
+}
+
+async fn check_neighbourhood_case(case: &str) {
+    let kwargs = golden("nb_cases.json")["views"][case].clone();
+    let spec = spec_from_kwargs(&kwargs).unwrap();
+    assert!(spec.is_active(), "{case}");
     let q = open_fixture();
+    let got = export_graph_data(&q, &spec).await.unwrap();
+    assert_eq!(
+        canonical(got),
+        canonical(golden(&format!("nb_{case}.json"))),
+        "{case}"
+    );
+}
+
+#[tokio::test]
+async fn neighbourhood_symbol_d1_matches_crg() {
+    check_neighbourhood_case("symbol_d1").await;
+}
+
+#[tokio::test]
+async fn neighbourhood_symbol_d2_matches_crg() {
+    check_neighbourhood_case("symbol_d2").await;
+}
+
+#[tokio::test]
+async fn neighbourhood_file_glob_matches_crg() {
+    check_neighbourhood_case("file_glob").await;
+}
+
+#[tokio::test]
+async fn neighbourhood_flow_matches_crg() {
+    check_neighbourhood_case("flow").await;
+}
+
+#[tokio::test]
+async fn neighbourhood_path_matches_crg() {
+    check_neighbourhood_case("path").await;
+}
+
+#[tokio::test]
+async fn neighbourhood_path_undirected_matches_crg() {
+    check_neighbourhood_case("path_undirected").await;
+}
+
+#[tokio::test]
+async fn neighbourhood_path_none_matches_crg() {
+    check_neighbourhood_case("path_none").await;
+}
+
+#[tokio::test]
+async fn neighbourhood_budget_matches_crg() {
+    check_neighbourhood_case("budget").await;
+}
+
+#[tokio::test]
+async fn neighbourhood_budget_seeds_matches_crg() {
+    check_neighbourhood_case("budget_seeds").await;
+}
+
+#[tokio::test]
+async fn neighbourhood_bare_name_matches_crg() {
+    check_neighbourhood_case("bare_name").await;
+}
+
+#[tokio::test]
+async fn neighbourhood_mixed_matches_crg() {
+    check_neighbourhood_case("mixed").await;
+}
+
+#[tokio::test]
+async fn neighbourhood_errors_match_crg() {
+    let q = open_fixture();
+    let cases = golden("nb_cases.json")["errors"].clone();
+    let messages = golden("nb_errors.json");
+    let mut checked = 0;
+    for (case, kwargs) in cases.as_object().unwrap() {
+        let Some(spec) = spec_from_kwargs(kwargs) else {
+            // depth=-1: `usize` cannot hold it, so the CLI's parser rejects it first.
+            assert_eq!(case, "negative_depth");
+            continue;
+        };
+        let err = export_graph_data(&q, &spec).await.expect_err(case);
+        assert_eq!(err.to_string(), messages[case].as_str().unwrap(), "{case}");
+        checked += 1;
+    }
+    assert_eq!(checked, cases.as_object().unwrap().len() - 1);
+}
+
+#[tokio::test]
+async fn neighbourhood_validate_rejects_lone_path_end() {
     let spec = NeighbourhoodSpec {
-        seed_symbols: vec!["main".into()],
+        path_to: Some("x".into()),
         ..NeighbourhoodSpec::default()
     };
-    assert!(spec.is_active());
+    assert!(spec.validate().is_err());
+    assert!(NeighbourhoodSpec::default().validate().is_ok());
     assert!(!NeighbourhoodSpec::default().is_active());
-    assert!(export_graph_data(&q, &spec).await.is_err());
+}
+
+#[tokio::test]
+async fn neighbourhood_file_glob_is_fnmatch() {
+    // fnmatch, not a shell glob: `*` crosses `/`, and `{a,b}` is literal text.
+    let q = open_fixture();
+    let spec = |pattern: &str| NeighbourhoodSpec {
+        seed_files: vec![pattern.into()],
+        ..NeighbourhoodSpec::default()
+    };
+    let crossing = export_graph_data(&q, &spec("/tmp/cgviz.SVKXpt/*/core.py"))
+        .await
+        .unwrap();
+    assert!(
+        crossing["neighbourhood"]["seeds_requested"]
+            .as_u64()
+            .unwrap()
+            > 0
+    );
+    let braces = export_graph_data(&q, &spec("/tmp/cgviz.SVKXpt/python/app/{core,util}.py")).await;
+    assert_eq!(
+        braces.unwrap_err().to_string(),
+        "no indexed file matches: /tmp/cgviz.SVKXpt/python/app/{core,util}.py"
+    );
+}
+
+#[tokio::test]
+async fn seed_report_from_budget_case() {
+    let report = seed_report(&golden("nb_budget_seeds.json"));
+    let want = golden("nb_budget_seeds.json");
+    let block = &want["neighbourhood"];
+    assert_eq!(
+        report,
+        SeedReport {
+            seeds: block["seeds"].as_array().unwrap().len(),
+            seeds_requested: 33,
+            seeds_dropped: 28,
+            truncated: true,
+            max_nodes: 5,
+            node_count: 5,
+        }
+    );
+    let q = open_fixture();
+    let spec = spec_from_kwargs(&golden("nb_cases.json")["views"]["budget"]).unwrap();
+    let got = export_graph_data(&q, &spec).await.unwrap();
+    let report = seed_report(&got);
+    assert_eq!(
+        (report.seeds, report.seeds_dropped, report.truncated),
+        (1, 0, true)
+    );
+    assert_eq!((report.max_nodes, report.node_count), (5, 5));
+    // An unseeded payload has no block: the CRG falls back to zeros and the default cap.
+    let full = export_graph_data(&q, &NeighbourhoodSpec::default())
+        .await
+        .unwrap();
+    let report = seed_report(&full);
+    assert_eq!(report.seeds, 0);
+    assert_eq!(report.max_nodes, 1500);
+    assert_eq!(report.node_count, full["nodes"].as_array().unwrap().len());
 }
 
 /// `canonical` plus the aggregate-only orderings: super-nodes by id, super-edges by
