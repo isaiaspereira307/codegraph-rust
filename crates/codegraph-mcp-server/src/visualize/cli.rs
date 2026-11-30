@@ -35,7 +35,7 @@ pub struct VisualizeArgs {
     /// Seed from a file and its symbols; glob patterns allowed. Repeatable.
     #[arg(long, value_name = "PATH")]
     pub seed_file: Vec<String>,
-    /// Seed from the files changed against --seed-changed-base
+    /// Seed from the files changed against --seed-changed-base, plus untracked files
     #[arg(long)]
     pub seed_changed: bool,
     /// Git ref --seed-changed diffs against (default: HEAD~1)
@@ -71,7 +71,8 @@ pub struct VisualizeArgs {
         value_parser = ["html", "json", "graphml", "cypher", "obsidian", "svg"]
     )]
     pub format: String,
-    /// Output directory (default: <repo>/.code-review-graph; created if missing)
+    /// Graph data directory: reads <dir>/graph.db and writes the page and exports there
+    /// (default: <repo>/.code-review-graph)
     #[arg(long)]
     pub data_dir: Option<PathBuf>,
 }
@@ -268,28 +269,10 @@ fn seed_budget_line(report: &SeedReport) -> Option<String> {
     }
 }
 
-/// Files changed against `base`, relative to `repo` (the `detect_changes` collector:
-/// staged and unstaged tracked changes; files outside `repo` are left out).
-fn changed_seed_files(repo: &Path, base: &str) -> Result<Vec<String>, Failure> {
-    let files = codegraph_mcp_tools::git_changes::changed_files(repo, base).map_err(usage)?;
-    let prefix = std::process::Command::new("git")
-        .args(["rev-parse", "--show-prefix"])
-        .current_dir(repo)
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .unwrap_or_default();
-    Ok(files
-        .into_iter()
-        .filter_map(|f| f.path.strip_prefix(prefix.as_str()).map(str::to_string))
-        .collect())
-}
-
 /// The `--format json|graphml|cypher|obsidian` branch of the CRG handler: one file (or the
 /// vault directory) in `data_dir` and one `<Format> exported: <path>` line. Like the CRG it
 /// never reaches the `--serve` code, so `--serve` is ignored here.
-fn export_format(repo: &Path, data_dir: &Path, format: &str) -> Result<(), Failure> {
+fn export_format(repo: &Path, db: &Path, data_dir: &Path, format: &str) -> Result<(), Failure> {
     let (out, label) = match format {
         "json" => (data_dir.join("graph.json"), "JSON"),
         "graphml" => (data_dir.join("graph.graphml"), "GraphML"),
@@ -302,7 +285,7 @@ fn export_format(repo: &Path, data_dir: &Path, format: &str) -> Result<(), Failu
         .build()
         .map_err(|e| failed(e.to_string()))?;
     runtime.block_on(async {
-        let store = codegraph_graph::sqlite_store::SqliteGraphStore::open(repo)
+        let store = codegraph_graph::sqlite_store::SqliteGraphStore::open_at(db, repo)
             .map_err(|e| failed(format!("{e:#}")))?;
         let query = GraphQuery::new(store);
         let written = match format {
@@ -340,30 +323,27 @@ fn run_inner(args: &VisualizeArgs) -> Result<(), Failure> {
         .or_else(|| args.path.clone())
         .unwrap_or_else(|| PathBuf::from("."));
     let repo = std::path::absolute(&repo).map_err(|e| failed(e.to_string()))?;
-    let db = repo.join(".code-review-graph").join("graph.db");
+    // CRG: an explicit --data-dir holds the graph too (`<data-dir>/graph.db`), and the page
+    // and exports are written there.
+    let data_dir = match &args.data_dir {
+        Some(dir) => std::path::absolute(dir).map_err(|e| failed(e.to_string()))?,
+        None => repo.join(".code-review-graph"),
+    };
+    let db = data_dir.join("graph.db");
     if !db.is_file() {
         return Err(failed(format!(
             "no graph at {}; run `codegraph build` first",
             db.display()
         )));
     }
-    let data_dir = match &args.data_dir {
-        Some(dir) => {
-            let dir = std::path::absolute(dir).map_err(|e| failed(e.to_string()))?;
-            std::fs::create_dir_all(&dir)
-                .map_err(|e| failed(format!("cannot create {}: {e}", dir.display())))?;
-            dir
-        }
-        None => repo.join(".code-review-graph"),
-    };
     if args.format != "html" {
-        return export_format(&repo, &data_dir, &args.format);
+        return export_format(&repo, &db, &data_dir, &args.format);
     }
 
     let mut seed_files = args.seed_file.clone();
     if args.seed_changed {
         let base = seed_base(args.seed_changed_base.as_deref());
-        let changed = changed_seed_files(&repo, base)?;
+        let changed = codegraph_mcp_tools::git_changes::changed_paths_with_untracked(&repo, base);
         if changed.is_empty() {
             eprintln!("No changed files against {base}; nothing to seed.");
             return Ok(());
@@ -390,7 +370,7 @@ fn run_inner(args: &VisualizeArgs) -> Result<(), Failure> {
         .build()
         .map_err(|e| failed(e.to_string()))?;
     let outcome = runtime.block_on(async {
-        let store = codegraph_graph::sqlite_store::SqliteGraphStore::open(&repo)
+        let store = codegraph_graph::sqlite_store::SqliteGraphStore::open_at(&db, &repo)
             .map_err(|e| failed(format!("{e:#}")))?;
         let query = GraphQuery::new(store);
         render_html(&query, &html_path, &opts)

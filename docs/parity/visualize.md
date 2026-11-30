@@ -97,15 +97,20 @@ o caminho o overlay foi escondido à mão. Numa aba em primeiro plano o overlay 
 
 ## Divergências conhecidas
 
+`--data-dir` passou a ser igual ao CRG em 2026-11-30: o banco é lido de `<data-dir>/graph.db` e a
+página e os exports são gravados ali; sem banco lá, sai com `visualize: no graph at …` e exit 1 sem
+criar o diretório.
+
 Nenhuma afeta o `graphData` nos casos medidos acima. Todas foram aceitas nas revisões das Tasks
 1–6:
 
-- **`--data-dir` só move a saída.** O banco é sempre `<repo>/.code-review-graph/graph.db`; o CRG lê
-  o `graph.db` de dentro do `--data-dir`.
-- **`--seed-changed`** usa os arquivos rastreados alterados (staged e unstaged) contra a base e
-  ignora arquivos não rastreados. Um erro do `git` (base inexistente, fora de um repo) sai com
-  `visualize: …` e exit 2; o CRG imprime `No changed files against <base>; nothing to seed.` e sai
-  com 0.
+- **`--seed-changed`** segue o `get_changed_files` do CRG (`git_changes::changed_paths_with_untracked`,
+  2026-11-30): diff contra a base com os dois caminhos de um rename, mais os não rastreados;
+  base que o git não resolve ou diff vazio caem no `git status --untracked-files=all`; base
+  malformada, `git` ausente ou fora de um repo dão lista vazia (`No changed files against <base>;
+  nothing to seed.`, exit 0). Só git (o CRG também lê SVN), e os arquivos que o `install` do CRG
+  gravou não são excluídos dos não rastreados. Desde então o `SqliteGraphStore` grava o
+  `.gitignore` (`*`) do diretório do banco, como o CRG, para o `graph.db` não virar seed.
 - **Raiz do repo** não é procurada subindo diretórios como o `find_repo_root` do CRG: é o `PATH`/
   `--repo` dado ou o diretório atual (igual aos outros subcomandos do Rust).
 - **`--serve`** não imprime `Server stopped.` ao sair com Ctrl+C. Serve só `graph.html`,

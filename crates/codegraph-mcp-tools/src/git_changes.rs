@@ -1,7 +1,7 @@
 // ABOUTME: Changed line ranges per file from `git diff -U0 <base>` and 90-day commit churn per file.
 // ABOUTME: Reads only git's output; a directory that is not a git work tree is an error, never a fallback.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{LazyLock, Mutex};
@@ -85,6 +85,135 @@ pub fn changed_files(root: &Path, base: &str) -> Result<Vec<ChangedFile>, String
         ],
     )?;
     Ok(parse_zero_context_diff(&diff))
+}
+
+/// Port of CRG `incremental.get_changed_files` (git only, non-strict): paths under `root`,
+/// relative to it, changed against `base` plus untracked, non-ignored files. Both paths of a
+/// rename are listed. When git cannot diff against `base` (unresolved ref, as `HEAD~1` in a
+/// one-commit repo) or the diff is empty, falls back to `git status` (staged, unstaged and
+/// untracked). An option-like or malformed `base`, or a failing `git`, gives an empty list.
+/// Unlike the CRG, files written by `codegraph init` are not left out of the untracked set.
+pub fn changed_paths_with_untracked(root: &Path, base: &str) -> Vec<String> {
+    let safe_ref = !base.is_empty()
+        && !base.starts_with('-')
+        && base
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_.~^/@{}-".contains(c));
+    if !safe_ref {
+        return Vec::new();
+    }
+    let diff = match git_bytes(
+        root,
+        &["diff", "--relative", "--name-status", "-z", base, "--", "."],
+    ) {
+        Some(Ok(out)) => out,
+        Some(Err(())) => return staged_and_unstaged(root),
+        None => return Vec::new(),
+    };
+    let changed = decode_name_status(&diff);
+    if changed.is_empty() {
+        return staged_and_unstaged(root);
+    }
+    let untracked = match git_bytes(root, &["ls-files", "--others", "--exclude-standard", "-z"]) {
+        Some(Ok(out)) => split_nul(&out),
+        _ => Vec::new(),
+    };
+    let mut seen = HashSet::new();
+    changed
+        .into_iter()
+        .chain(untracked)
+        .filter(|p| seen.insert(p.clone()))
+        .collect()
+}
+
+/// CRG `get_staged_and_unstaged`: `git status --porcelain=v1 -z --untracked-files=all`,
+/// keeping the paths under `root` relative to it (a rename lists only its destination).
+fn staged_and_unstaged(root: &Path) -> Vec<String> {
+    let Some(Ok(out)) = git_bytes(
+        root,
+        &[
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=all",
+            "--",
+            ".",
+        ],
+    ) else {
+        return Vec::new();
+    };
+    let prefix = match git_bytes(root, &["rev-parse", "--show-prefix"]) {
+        Some(Ok(p)) => String::from_utf8_lossy(&p).trim().to_string(),
+        _ => String::new(),
+    };
+    let records: Vec<&[u8]> = out.split(|b| *b == 0).collect();
+    let mut files = Vec::new();
+    let mut i = 0;
+    while i < records.len() {
+        let record = records[i];
+        if record.len() > 3 {
+            let status = &record[..2];
+            let path = String::from_utf8_lossy(&record[3..]).into_owned();
+            if let Some(rel) = path.strip_prefix(prefix.as_str()) {
+                files.push(rel.to_string());
+            }
+            if status.contains(&b'R') || status.contains(&b'C') {
+                i += 1;
+            }
+        }
+        i += 1;
+    }
+    files
+}
+
+/// CRG `_decode_name_status_paths`: every path of `git diff --name-status -z`, both sides of a
+/// rename or copy, first occurrence kept.
+fn decode_name_status(output: &[u8]) -> Vec<String> {
+    let fields = split_nul(output);
+    let mut seen = HashSet::new();
+    let mut paths = Vec::new();
+    let mut i = 0;
+    while i < fields.len() {
+        let width = if fields[i].starts_with(['R', 'C']) {
+            3
+        } else {
+            2
+        };
+        for path in fields
+            .iter()
+            .take((i + width).min(fields.len()))
+            .skip(i + 1)
+        {
+            if seen.insert(path.clone()) {
+                paths.push(path.clone());
+            }
+        }
+        i += width;
+    }
+    paths
+}
+
+fn split_nul(output: &[u8]) -> Vec<String> {
+    output
+        .split(|b| *b == 0)
+        .filter(|f| !f.is_empty())
+        .map(|f| String::from_utf8_lossy(f).into_owned())
+        .collect()
+}
+
+/// Runs git in `root`: `None` when git cannot be started, `Some(Err)` on a non-zero exit.
+fn git_bytes(root: &Path, args: &[&str]) -> Option<Result<Vec<u8>, ()>> {
+    let output = Command::new("git")
+        .args(args)
+        .current_dir(root)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    Some(if output.status.success() {
+        Ok(output.stdout)
+    } else {
+        Err(())
+    })
 }
 
 const CHURN_BUDGET: Duration = Duration::from_secs(5);
@@ -450,6 +579,36 @@ diff --git a/gone.py b/gone.py
         std::fs::write(dir.join(name), format!("{name}\n{}", rand_suffix())).unwrap();
         git_ok(dir, &["add", "."]);
         git_ok(dir, &["commit", "-q", "-m", name]);
+    }
+
+    #[test]
+    fn changed_paths_follow_crg_get_changed_files() {
+        let dir = repo();
+        std::fs::create_dir_all(dir.path().join("sub")).unwrap();
+        commit_file(dir.path(), "a.py");
+        commit_file(dir.path(), "sub/s.py");
+        commit_file(dir.path(), "keep.py");
+        git_ok(dir.path(), &["mv", "a.py", "b.py"]);
+        std::fs::write(dir.path().join("new.py"), "n\n").unwrap();
+        std::fs::write(dir.path().join("sub/u.py"), "u\n").unwrap();
+        std::fs::write(dir.path().join("sub/s.py"), "edited\n").unwrap();
+
+        // A rename lists both paths; untracked files follow the diff.
+        let all = changed_paths_with_untracked(dir.path(), "HEAD");
+        assert_eq!(all, ["a.py", "b.py", "sub/s.py", "new.py", "sub/u.py"]);
+        // A subdirectory root sees only its own files, relative to it.
+        let sub = changed_paths_with_untracked(&dir.path().join("sub"), "HEAD");
+        assert_eq!(sub, ["s.py", "u.py"]);
+        // An unresolved base falls back to `git status` (rename: destination only).
+        let mut status = changed_paths_with_untracked(dir.path(), "no-such-ref");
+        status.sort();
+        assert_eq!(status, ["b.py", "new.py", "sub/s.py", "sub/u.py"]);
+        // Option-like or malformed bases and non-repositories give nothing.
+        assert!(changed_paths_with_untracked(dir.path(), "--cached").is_empty());
+        assert!(changed_paths_with_untracked(dir.path(), "HEAD; rm").is_empty());
+        let plain = tempfile::tempdir().unwrap();
+        std::fs::write(plain.path().join("x.py"), "x\n").unwrap();
+        assert!(changed_paths_with_untracked(plain.path(), "HEAD").is_empty());
     }
 
     fn rand_suffix() -> String {

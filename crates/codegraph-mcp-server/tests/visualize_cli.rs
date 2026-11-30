@@ -11,14 +11,20 @@ const SEED: &str = "/tmp/cgviz.SVKXpt/python/app/core.py::Base.run";
 /// A temporary repository holding a copy of the fixture graph.
 fn repo() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
-    let db_dir = dir.path().join(".code-review-graph");
-    std::fs::create_dir_all(&db_dir).unwrap();
+    copy_fixture_db(&dir.path().join(".code-review-graph"));
+    dir
+}
+
+/// Copies the fixture graph to `<dir>/graph.db`, creating `dir` with the `*` .gitignore the
+/// store writes there.
+fn copy_fixture_db(dir: &Path) {
+    std::fs::create_dir_all(dir).unwrap();
+    std::fs::write(dir.join(".gitignore"), "*\n").unwrap();
     let src = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../codegraph-graph/tests/fixtures/visualize/graph.db"
     );
-    std::fs::copy(src, db_dir.join("graph.db")).unwrap();
-    dir
+    std::fs::copy(src, dir.join("graph.db")).unwrap();
 }
 
 fn run(project: &Path, args: &[&str]) -> Output {
@@ -68,6 +74,7 @@ fn visualize_accepts_positional_path_and_data_dir() {
     let repo = repo();
     let invoker = tempfile::tempdir().unwrap();
     let data_dir = repo.path().join("exports/nested");
+    copy_fixture_db(&data_dir);
     let out = run(
         invoker.path(),
         &[
@@ -273,6 +280,7 @@ fn visualize_format_honours_data_dir_and_ignores_serve() {
     // The CRG's export branches never reach the --serve code: the flag is ignored.
     let repo = repo();
     let target = repo.path().join("exports/out");
+    copy_fixture_db(&target);
     let out = run(
         repo.path(),
         &[
@@ -343,15 +351,7 @@ fn visualize_seed_changed_without_changes() {
     git(repo.path(), &["add", "zz_not_in_graph.py"]);
     git(repo.path(), &["commit", "-q", "-m", "init"]);
     let db_dir = repo.path().join(".code-review-graph");
-    std::fs::create_dir_all(&db_dir).unwrap();
-    std::fs::copy(
-        concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../codegraph-graph/tests/fixtures/visualize/graph.db"
-        ),
-        db_dir.join("graph.db"),
-    )
-    .unwrap();
+    copy_fixture_db(&db_dir);
     let out = run(
         repo.path(),
         &["--seed-changed", "--seed-changed-base", "HEAD"],
@@ -374,6 +374,108 @@ fn visualize_seed_changed_without_changes() {
         stderr(&out),
         "visualize: no indexed file matches: zz_not_in_graph.py\n"
     );
+}
+
+#[test]
+fn visualize_data_dir_is_where_the_graph_lives() {
+    // CRG: with --data-dir the graph is read from <data-dir>/graph.db, and the page and
+    // exports are written next to it. The repository needs no graph of its own.
+    let repo = tempfile::tempdir().unwrap();
+    let data_dir = repo.path().join("elsewhere");
+    copy_fixture_db(&data_dir);
+    let out = run(repo.path(), &["--data-dir", data_dir.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(data_dir.join("graph.html").is_file());
+    let out = run(
+        repo.path(),
+        &["--format", "json", "--data-dir", data_dir.to_str().unwrap()],
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(data_dir.join("graph.json").is_file());
+    assert!(!repo.path().join(".code-review-graph").exists());
+}
+
+#[test]
+fn visualize_data_dir_without_graph_fails_without_creating_it() {
+    let repo = repo();
+    let data_dir = repo.path().join("empty/out");
+    for args in [vec![], vec!["--format", "json"]] {
+        let mut args = args;
+        args.extend(["--data-dir", data_dir.to_str().unwrap()]);
+        let out = run(repo.path(), &args);
+        assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+        assert!(
+            stderr(&out).starts_with(&format!(
+                "visualize: no graph at {}",
+                std::path::absolute(&data_dir)
+                    .unwrap()
+                    .join("graph.db")
+                    .display()
+            )),
+            "{}",
+            stderr(&out)
+        );
+        assert!(!data_dir.exists());
+    }
+}
+
+/// A git repository with one commit and a copy of the fixture graph (ignored by git).
+fn git_repo() -> tempfile::TempDir {
+    let repo = tempfile::tempdir().unwrap();
+    git(repo.path(), &["init", "-q"]);
+    std::fs::write(repo.path().join("tracked.py"), "x = 1\n").unwrap();
+    git(repo.path(), &["add", "."]);
+    git(repo.path(), &["commit", "-q", "-m", "init"]);
+    copy_fixture_db(&repo.path().join(".code-review-graph"));
+    repo
+}
+
+#[test]
+fn visualize_seed_changed_includes_untracked_files() {
+    // CRG `get_changed_files`: the diff against the base plus untracked, non-ignored files.
+    let repo = git_repo();
+    std::fs::write(repo.path().join("new_file.py"), "y = 1\n").unwrap();
+    let out = run(
+        repo.path(),
+        &["--seed-changed", "--seed-changed-base", "HEAD"],
+    );
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert_eq!(
+        stderr(&out),
+        "visualize: no indexed file matches: new_file.py\n"
+    );
+}
+
+#[test]
+fn visualize_seed_changed_unresolved_base_falls_back_to_status() {
+    // A base git cannot resolve (HEAD~1 in a one-commit repo) falls back to `git status`,
+    // which still reports working-tree edits and untracked files.
+    let repo = git_repo();
+    let out = run(repo.path(), &["--seed-changed"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert_eq!(
+        stderr(&out),
+        "No changed files against HEAD~1; nothing to seed.\n"
+    );
+    std::fs::write(repo.path().join("tracked.py"), "x = 2\n").unwrap();
+    let out = run(repo.path(), &["--seed-changed"]);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert_eq!(
+        stderr(&out),
+        "visualize: no indexed file matches: tracked.py\n"
+    );
+}
+
+#[test]
+fn visualize_seed_changed_outside_git_seeds_nothing() {
+    let repo = repo();
+    let out = run(repo.path(), &["--seed-changed"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert_eq!(
+        stderr(&out),
+        "No changed files against HEAD~1; nothing to seed.\n"
+    );
+    assert!(!html_path(repo.path()).exists());
 }
 
 fn get(addr: std::net::SocketAddr, request: &str) -> String {

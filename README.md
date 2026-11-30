@@ -110,7 +110,8 @@ An opt-in git post-commit hook keeps the graph fresh: `codegraph hooks git insta
 ## Visualizing the graph
 
 `codegraph visualize` is a port of code-review-graph's `visualize`: the same pages, data and
-exports, written to `.code-review-graph/` (or `--data-dir`). It is a CLI command only, as in
+exports, written to `.code-review-graph/` (or to `--data-dir`, which also holds the `graph.db` it
+reads). It is a CLI command only, as in
 code-review-graph; there is no MCP tool.
 
 ```bash

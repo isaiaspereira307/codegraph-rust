@@ -489,8 +489,10 @@ Fica para depois (vários itens foram fechados na P1; ver a seção P1):
   (`full`, `community`, `file`, seed) neste repo (4490 nós) e no do CRG (12556 nós). Release:
   `--mode full` 0,34 s contra 0,81 s do CRG neste repo. Fica para depois: leitura dirigida da
   vizinhança (hoje monta o payload completo e extrai: ≈ 0,3 s e 110 MiB aqui, contra 0,23 s e
-  46 MiB do CRG), `--format svg`, `--data-dir` como local do banco, `--seed-changed` com arquivos
-  não rastreados e as divergências menores listadas em `docs/parity/visualize.md`.
+  46 MiB do CRG), `--format svg` e as divergências menores listadas em `docs/parity/visualize.md`.
+  ✅ Feitos depois (2026-11-30): `--data-dir` como local do banco e `--seed-changed` no formato do
+  `get_changed_files` do CRG (não rastreados, fallback para `git status`, sem erro fora do git);
+  o store grava o `.gitignore` (`*`) do diretório do banco, como o CRG.
 - ✅ Instalação para Claude Code e Codex, por projeto (plano
   `docs/superpowers/plans/2026-11-24-install-doctor-readme.md`): `init` instala hooks,
   instruções e as skills de revisão (`.claude/skills/`), `init --mcp` registra o MCP (`.mcp.json`,
