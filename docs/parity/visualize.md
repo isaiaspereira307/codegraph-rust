@@ -80,11 +80,20 @@ leitura dirigida fica para quando um repo grande pedir.
 
 ## Checagem no navegador
 
-**PENDENTE: a ser preenchida pelo controlador (Ruling R7).** Esta seção ainda não foi feita.
-Roteiro (Task 7, passo 3): `codegraph visualize . --serve`, abrir
-`http://localhost:8765/graph.html`; conferir que o grafo desenha, o zoom funciona, a busca acha um
-símbolo, o duplo clique numa comunidade expande e o console não tem erros. Repetir com
-`--seed-symbol` e com `--path-from/--path-to`.
+Feita em 2026-11-30 (Chrome no Windows, via WSL, binário release, este repo com 4490 nós), com
+`codegraph visualize . --serve` e `http://localhost:8765/graph.html`:
+
+| Caso | Resultado |
+|---|---|
+| Padrão (`auto` → `community`, 4490 nós > 3000) | Grafo agregado desenha (201 comunidades); zoom pela roda muda o `transform`; duplo clique numa comunidade (`src-file`, 359 membros) entra nela com "Viewing community … Click Back to return" e o botão "Back to Overview"; 0 erros no console. |
+| `--seed-symbol render_html --depth 2` | Vizinhança desenha; a busca por `render_html` lista "Function render_html" nos resultados; 0 erros no console. |
+| `--path-from run --path-to render_html` | Caminho de 4 nós destacado, banner "hop 1 of 2 · 665 of 1500 loaded · 4490 in repo · path: 4 nodes (undirected) · trimmed to 1500 nodes"; `run` é ambíguo e aparece "+1 more" nas seeds; 0 erros no console. |
+
+Ressalva: a aba de automação ficou em segundo plano (~3 fps de `requestAnimationFrame`), e o
+overlay "Laying out graph…" do template completo só some no `end` da simulação D3, que não chegou
+em 150 s. A página do CRG gerada do mesmo banco (`code-review-graph visualize --seed-symbol
+render_html`) fica igual nessa aba, então é efeito do ambiente, não do port; para testar a busca e
+o caminho o overlay foi escondido à mão. Numa aba em primeiro plano o overlay não foi observado.
 
 ## Divergências conhecidas
 
