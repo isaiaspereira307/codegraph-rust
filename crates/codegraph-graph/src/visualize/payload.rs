@@ -7,14 +7,16 @@ use crate::analysis::sanitize_name;
 use crate::graph_query::GraphQuery;
 use anyhow::{Context, Result};
 use rusqlite::types::ValueRef;
-use rusqlite::{Connection, Row};
+use rusqlite::{Connection, OptionalExtension, Row};
 use serde_json::{Map, Value, json};
 use std::collections::HashSet;
 
 /// The CRG `visualize` payload. With an inactive `spec` it covers the whole graph.
 ///
-/// Nodes come out ordered by `(file_path, line_start, qualified_name)` and edges by id.
-/// Edges whose source or target resolves to no node are dropped, as in the CRG.
+/// Nodes come out in the CRG's order (files sorted, each file's rows by id, first
+/// qualified name wins) and edges by id. The order is part of the output:
+/// `aggregate_file` gives each file the community of its first node. Edges whose
+/// source or target resolves to no node (or to an empty name) are dropped, as in the CRG.
 pub async fn export_graph_data(
     query: &GraphQuery,
     spec: &NeighbourhoodSpec,
@@ -76,14 +78,16 @@ fn full_payload(conn: &Connection) -> Result<Value> {
         let target = edge["target"].as_str().unwrap_or_default().to_string();
         let src = resolve_target(&source, &source, &seen_qn, &index);
         let tgt = resolve_target(&target, &source, &seen_qn, &index);
-        if let (Some(src), Some(tgt)) = (src, tgt) {
+        // Python's `if src and tgt`: an empty name counts as unresolved.
+        if let (Some(src), Some(tgt)) = (src, tgt)
+            && !src.is_empty()
+            && !tgt.is_empty()
+        {
             edge["source"] = Value::String(src);
             edge["target"] = Value::String(tgt);
             edges.push(edge);
         }
     }
-
-    nodes.sort_by(|a, b| node_order_key(a).cmp(&node_order_key(b)));
 
     Ok(json!({
         "nodes": nodes,
@@ -92,14 +96,6 @@ fn full_payload(conn: &Connection) -> Result<Value> {
         "flows": flows(conn)?,
         "communities": communities(conn)?,
     }))
-}
-
-fn node_order_key(n: &Value) -> (&str, i64, &str) {
-    (
-        n["file_path"].as_str().unwrap_or_default(),
-        n["line_start"].as_i64().unwrap_or(i64::MIN),
-        n["qualified_name"].as_str().unwrap_or_default(),
-    )
 }
 
 /// `GraphStore.get_all_files`: every non-virtual node's file plus every edge's file.
@@ -139,14 +135,25 @@ fn text(row: &Row, name: &str) -> Result<Option<String>> {
 }
 
 /// `json.loads(extra)` when it is a non-empty object; anything else reads as `{}`.
-fn extra_map(row: &Row) -> Result<Map<String, Value>> {
+///
+/// `table` names the row's table for the warning logged when `extra` is not a JSON object.
+fn extra_map(row: &Row, table: &str) -> Result<Map<String, Value>> {
     let raw = text(row, "extra")?.unwrap_or_default();
     if raw.is_empty() || raw == "{}" {
         return Ok(Map::new());
     }
     Ok(match serde_json::from_str::<Value>(&raw) {
         Ok(Value::Object(map)) => map,
-        _ => Map::new(),
+        Ok(_) => {
+            let id = column(row, "id")?;
+            tracing::warn!(%table, %id, "visualize: extra is not a JSON object; reading it as {{}}");
+            Map::new()
+        }
+        Err(err) => {
+            let id = column(row, "id")?;
+            tracing::warn!(%table, %id, %err, "visualize: extra is not valid JSON; reading it as {{}}");
+            Map::new()
+        }
     })
 }
 
@@ -215,7 +222,7 @@ fn node_payload(row: &Row) -> Result<Value> {
         "parent_name": parent_name,
         "is_test": is_test,
     });
-    let extra = extra_map(row)?;
+    let extra = extra_map(row, "nodes")?;
     if kind == "YamlPath" || kind == "JsonPath" {
         let key = if kind == "JsonPath" { "json" } else { "yaml" };
         result[key] = Value::Object(path_metadata(&extra));
@@ -353,7 +360,7 @@ fn edge_to_dict(row: &Row) -> Result<Value> {
     if text(row, "target_resolution")?.as_deref() == Some("unresolved") {
         result["target_resolution"] = json!("unresolved");
     }
-    let extra = extra_map(row)?;
+    let extra = extra_map(row, "edges")?;
     for resolution in ["ambiguous", "unresolved"] {
         let key = format!("{resolution}_targets");
         let Some(Value::Array(targets)) = extra.get(&key) else {
@@ -413,7 +420,7 @@ fn stats(conn: &Connection) -> Result<Value> {
             [],
             |r| r.get(0),
         )
-        .ok();
+        .optional()?;
     Ok(json!({
         "total_nodes": count("SELECT COUNT(*) FROM nodes")?,
         "total_edges": count("SELECT COUNT(*) FROM edges")?,

@@ -3,6 +3,47 @@
 
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::hash::Hash;
+
+/// A map that keeps first-insertion order, like a Python `dict` or `Counter`:
+/// overwriting a key keeps its original position.
+struct Ordered<K, V> {
+    index: HashMap<K, usize>,
+    entries: Vec<(K, V)>,
+}
+
+impl<K: Hash + Eq + Clone, V> Ordered<K, V> {
+    fn new() -> Self {
+        Self {
+            index: HashMap::new(),
+            entries: Vec::new(),
+        }
+    }
+
+    /// The value for `key`, inserting `default()` at the end when it is new.
+    fn entry(&mut self, key: K, default: impl FnOnce() -> V) -> &mut V {
+        let slot = match self.index.get(&key) {
+            Some(&slot) => slot,
+            None => {
+                self.index.insert(key.clone(), self.entries.len());
+                self.entries.push((key, default()));
+                self.entries.len() - 1
+            }
+        };
+        &mut self.entries[slot].1
+    }
+
+    /// `dict[key] = value`.
+    fn insert(&mut self, key: K, value: V) {
+        match self.index.get(&key) {
+            Some(&slot) => self.entries[slot].1 = value,
+            None => {
+                self.index.insert(key.clone(), self.entries.len());
+                self.entries.push((key, value));
+            }
+        }
+    }
+}
 
 /// How the page draws the graph.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,8 +129,9 @@ pub fn aggregate_community(data: &Value) -> Value {
         }
     }
 
-    // (name, size, language, description) per community id; later duplicates win.
-    let mut info: BTreeMap<i64, (Value, usize, Value, Value)> = BTreeMap::new();
+    // (name, size, language, description) per community id, in listed order; a later
+    // duplicate id replaces the values but keeps the first position, as a dict does.
+    let mut info: Ordered<i64, (Value, usize, Value, Value)> = Ordered::new();
     for c in communities {
         let Some(cid) = c.get("id").and_then(Value::as_i64) else {
             continue;
@@ -124,6 +166,7 @@ pub fn aggregate_community(data: &Value) -> Value {
     }
 
     let super_nodes: Vec<Value> = info
+        .entries
         .iter()
         .filter(|(_, (_, size, _, _))| *size > 0)
         .map(|(cid, (name, size, lang, desc))| {
@@ -143,24 +186,27 @@ pub fn aggregate_community(data: &Value) -> Value {
         })
         .collect();
 
-    let mut cross: BTreeMap<(String, String), usize> = BTreeMap::new();
+    // A Counter: pairs in first-seen order.
+    let mut cross: Ordered<(i64, i64), usize> = Ordered::new();
     for e in edges {
         let src = qn_to_cid.get(str_of(e, "source"));
         let tgt = qn_to_cid.get(str_of(e, "target"));
         if let (Some(&s), Some(&t)) = (src, tgt)
             && s != t
         {
-            let key = (
-                format!("__community__{}", s.min(t)),
-                format!("__community__{}", s.max(t)),
-            );
-            *cross.entry(key).or_insert(0) += 1;
+            *cross.entry((s.min(t), s.max(t)), || 0) += 1;
         }
     }
     let super_edges: Vec<Value> = cross
+        .entries
         .into_iter()
         .map(|((source, target), weight)| {
-            json!({"source": source, "target": target, "kind": "CROSS_COMMUNITY", "weight": weight})
+            json!({
+                "source": format!("__community__{source}"),
+                "target": format!("__community__{target}"),
+                "kind": "CROSS_COMMUNITY",
+                "weight": weight,
+            })
         })
         .collect();
 
@@ -197,7 +243,8 @@ pub fn aggregate_file(data: &Value) -> Value {
     let nodes = items(data, "nodes");
     let edges = items(data, "edges");
 
-    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    // A Counter: files in first-seen order.
+    let mut counts: Ordered<String, usize> = Ordered::new();
     let mut qn_to_file: HashMap<&str, &str> = HashMap::new();
     let mut languages: HashMap<&str, &str> = HashMap::new();
     let mut file_community: HashMap<&str, &Value> = HashMap::new();
@@ -207,7 +254,7 @@ pub fn aggregate_file(data: &Value) -> Value {
             continue;
         }
         qn_to_file.insert(str_of(n, "qualified_name"), fp);
-        let slot = counts.entry(fp.to_string()).or_insert(0);
+        let slot = counts.entry(fp.to_string(), || 0);
         if str_of(n, "kind") != "File" {
             *slot += 1;
         }
@@ -221,6 +268,7 @@ pub fn aggregate_file(data: &Value) -> Value {
     }
 
     let file_nodes: Vec<Value> = counts
+        .entries
         .iter()
         .map(|(fp, count)| {
             let normalized = fp.replace('\\', "/");
@@ -245,17 +293,18 @@ pub fn aggregate_file(data: &Value) -> Value {
         })
         .collect();
 
-    let mut cross: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+    let mut cross: Ordered<(&str, &str), usize> = Ordered::new();
     for e in edges {
         let src = qn_to_file.get(str_of(e, "source"));
         let tgt = qn_to_file.get(str_of(e, "target"));
         if let (Some(&s), Some(&t)) = (src, tgt)
             && s != t
         {
-            *cross.entry((s, t)).or_insert(0) += 1;
+            *cross.entry((s, t), || 0) += 1;
         }
     }
     let file_edges: Vec<Value> = cross
+        .entries
         .into_iter()
         .map(|((s, t), w)| json!({"source": s, "target": t, "kind": "DEPENDS_ON", "weight": w}))
         .collect();

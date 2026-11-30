@@ -129,35 +129,97 @@ async fn payload_without_postprocess_tables_rows() {
     );
 }
 
+fn qualified_names(payload: &Value) -> Vec<String> {
+    payload["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n["qualified_name"].as_str().unwrap().to_string())
+        .collect()
+}
+
+fn edge_ends(payload: &Value) -> Vec<(String, String)> {
+    payload["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| (e["source"].to_string(), e["target"].to_string()))
+        .collect()
+}
+
 #[tokio::test]
-async fn full_payload_is_deterministically_ordered() {
+async fn full_payload_keeps_crg_order() {
+    // Order is output, not presentation: `_aggregate_file` gives each file the
+    // community of its first node, so nodes must come out exactly as the CRG lists them.
     let q = open_fixture();
     let got = export_graph_data(&q, &NeighbourhoodSpec::default())
         .await
         .unwrap();
-    let nodes = got["nodes"].as_array().unwrap();
-    let node_keys: Vec<_> = nodes
-        .iter()
-        .map(|n| {
-            (
-                n["file_path"].as_str().unwrap().to_string(),
-                n["line_start"].as_i64().unwrap(),
-                n["qualified_name"].as_str().unwrap().to_string(),
-            )
-        })
-        .collect();
-    let mut sorted = node_keys.clone();
-    sorted.sort();
-    assert_eq!(node_keys, sorted);
-    let edge_ids: Vec<_> = got["edges"]
-        .as_array()
+    let want = golden("full.json");
+    assert_eq!(qualified_names(&got), qualified_names(&want));
+    let ids = |p: &Value| -> Vec<i64> {
+        p["edges"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["id"].as_i64().unwrap())
+            .collect()
+    };
+    assert_eq!(ids(&got), ids(&want));
+}
+
+#[tokio::test]
+async fn aggregates_keep_crg_order() {
+    let q = open_fixture();
+    let full = export_graph_data(&q, &NeighbourhoodSpec::default())
+        .await
+        .unwrap();
+    for (got, name) in [
+        (aggregate_community(&full), "community.json"),
+        (aggregate_file(&full), "file.json"),
+    ] {
+        let want = golden(name);
+        assert_eq!(
+            qualified_names(&got),
+            qualified_names(&want),
+            "{name} nodes"
+        );
+        assert_eq!(edge_ends(&got), edge_ends(&want), "{name} edges");
+    }
+}
+
+#[tokio::test]
+async fn payload_drops_edges_with_an_empty_end() {
+    // A node whose qualified name is empty resolves to "", which the CRG treats as unresolved.
+    let q = open_fixture_with_sql(
+        "insert into nodes (kind, name, qualified_name, file_path, updated_at) \
+         select 'Function', 'blank', '', file_path, 0 from nodes where kind = 'File' limit 1; \
+         insert into edges (kind, source_qualified, target_qualified, file_path, updated_at) \
+         select 'CALLS', qualified_name, '', file_path, 0 from nodes where kind = 'Function' \
+         and qualified_name != '' limit 1;",
+    );
+    let got = export_graph_data(&q, &NeighbourhoodSpec::default())
+        .await
+        .unwrap();
+    for e in got["edges"].as_array().unwrap() {
+        assert_ne!(e["source"], json!(""));
+        assert_ne!(e["target"], json!(""));
+    }
+}
+
+#[tokio::test]
+async fn payload_reports_a_broken_metadata_table() {
+    let q = open_fixture();
+    let db = q._dir.path().join(".code-review-graph/graph.db");
+    rusqlite::Connection::open(db)
         .unwrap()
-        .iter()
-        .map(|e| e["id"].as_i64().unwrap())
-        .collect();
-    let mut sorted_ids = edge_ids.clone();
-    sorted_ids.sort();
-    assert_eq!(edge_ids, sorted_ids);
+        .execute_batch("drop table metadata;")
+        .unwrap();
+    assert!(
+        export_graph_data(&q, &NeighbourhoodSpec::default())
+            .await
+            .is_err()
+    );
 }
 
 #[tokio::test]
@@ -212,10 +274,12 @@ async fn community_aggregate_matches_crg() {
 
 #[tokio::test]
 async fn file_aggregate_matches_crg() {
-    // A file takes the community of its first node that has one, so the result
-    // depends on node order. Feed the CRG's own order to isolate the port; the
-    // Rust payload order is covered by `full_payload_is_deterministically_ordered`.
-    let full = golden("full.json");
+    // A file takes the community of its first node that has one, so this also
+    // checks that the Rust payload lists nodes in the CRG's order.
+    let q = open_fixture();
+    let full = export_graph_data(&q, &NeighbourhoodSpec::default())
+        .await
+        .unwrap();
     assert_eq!(
         canonical_aggregate(aggregate_file(&full)),
         canonical_aggregate(golden("file.json"))
