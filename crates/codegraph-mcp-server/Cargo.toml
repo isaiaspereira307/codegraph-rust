@@ -60,3 +60,4 @@ nix = { version = "0.31.3", features = ["process", "signal"] }
 tokenizers = { workspace = true }
 serial_test = "4.0.1"
 tempfile = { workspace = true }
+sha2 = { workspace = true }
