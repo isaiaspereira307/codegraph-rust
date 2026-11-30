@@ -4,7 +4,10 @@
 use super::serve::{SERVE_PORT, serve};
 use super::{VisualizeOptions, render_html};
 use codegraph_graph::graph_query::GraphQuery;
-use codegraph_graph::visualize::{NeighbourhoodSpec, RenderMode, SeedReport, VisualizeError};
+use codegraph_graph::visualize::{
+    NeighbourhoodSpec, RenderMode, SeedReport, VisualizeError, export_cypher, export_graphml,
+    export_json, export_obsidian,
+};
 use std::path::{Path, PathBuf};
 
 const SEED_CHANGED_DEFAULT_BASE: &str = "HEAD~1";
@@ -277,6 +280,37 @@ fn changed_seed_files(repo: &Path, base: &str) -> Result<Vec<String>, Failure> {
         .collect())
 }
 
+/// The `--format json|graphml|cypher|obsidian` branch of the CRG handler: one file (or the
+/// vault directory) in `data_dir` and one `<Format> exported: <path>` line. Like the CRG it
+/// never reaches the `--serve` code, so `--serve` is ignored here.
+fn export_format(repo: &Path, data_dir: &Path, format: &str) -> Result<(), Failure> {
+    let (out, label) = match format {
+        "json" => (data_dir.join("graph.json"), "JSON"),
+        "graphml" => (data_dir.join("graph.graphml"), "GraphML"),
+        "cypher" => (data_dir.join("graph.cypher"), "Neo4j Cypher"),
+        "obsidian" => (data_dir.join("obsidian"), "Obsidian vault"),
+        other => return Err(usage(format!("unknown --format {other}"))),
+    };
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| failed(e.to_string()))?;
+    runtime.block_on(async {
+        let store = codegraph_graph::sqlite_store::SqliteGraphStore::open(repo)
+            .map_err(|e| failed(format!("{e:#}")))?;
+        let query = GraphQuery::new(store);
+        let written = match format {
+            "json" => export_json(&query, &out).await,
+            "graphml" => export_graphml(&query, &out).await,
+            "cypher" => export_cypher(&query, &out).await,
+            _ => export_obsidian(&query, &out).await,
+        };
+        written.map_err(Failure::from)
+    })?;
+    println!("{label} exported: {}", out.display());
+    Ok(())
+}
+
 /// Runs `codegraph visualize` and returns the process exit code. Errors go to stderr as
 /// `visualize: <message>`: exit 2 for usage and seed errors, 1 for everything else.
 pub fn run(args: &VisualizeArgs) -> i32 {
@@ -291,14 +325,8 @@ pub fn run(args: &VisualizeArgs) -> i32 {
 
 fn run_inner(args: &VisualizeArgs) -> Result<(), Failure> {
     check_flags(args)?;
-    match args.format.as_str() {
-        "html" => {}
-        "svg" => return Err(usage("SVG export is not supported; use --format html")),
-        other => {
-            return Err(usage(format!(
-                "--format {other} is not yet supported; use --format html"
-            )));
-        }
+    if args.format == "svg" {
+        return Err(usage("SVG export is not supported; use --format html"));
     }
     let repo = args
         .repo
@@ -322,6 +350,9 @@ fn run_inner(args: &VisualizeArgs) -> Result<(), Failure> {
         }
         None => repo.join(".code-review-graph"),
     };
+    if args.format != "html" {
+        return export_format(&repo, &data_dir, &args.format);
+    }
 
     let mut seed_files = args.seed_file.clone();
     if args.seed_changed {

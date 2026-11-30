@@ -4,8 +4,9 @@
 use codegraph_graph::graph_query::GraphQuery;
 use codegraph_graph::sqlite_store::SqliteGraphStore;
 use codegraph_graph::visualize::{
-    NeighbourhoodSpec, RenderMode, SeedReport, aggregate_community, aggregate_file,
-    export_graph_data, has_community_data, resolve_auto_mode, seed_report,
+    NeighbourhoodSpec, RenderMode, SeedReport, aggregate_community, aggregate_file, export_cypher,
+    export_graph_data, export_graphml, export_json, export_obsidian, has_community_data,
+    obsidian_slug, resolve_auto_mode, seed_report, yaml_scalar,
 };
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -488,4 +489,159 @@ fn aggregate_empty_graph() {
     assert_eq!(aggregate_community(&empty)["nodes"], json!([]));
     assert_eq!(aggregate_file(&empty)["nodes"], json!([]));
     assert!(!has_community_data(&empty));
+}
+
+// --- `--format` exports (exports.py). Node and edge order comes from the database in both
+// the CRG and the port, so GraphML, Cypher and Obsidian are compared byte for byte.
+
+fn golden_bytes(name: &str) -> Vec<u8> {
+    std::fs::read(fixture_dir().join("golden").join(name)).unwrap()
+}
+
+/// Same text, with a readable diff of the first differing line on failure.
+fn assert_same_text(got: &[u8], want: &[u8], what: &str) {
+    if got == want {
+        return;
+    }
+    let (got, want) = (String::from_utf8_lossy(got), String::from_utf8_lossy(want));
+    let line = got
+        .lines()
+        .zip(want.lines())
+        .position(|(g, w)| g != w)
+        .unwrap_or_else(|| got.lines().count().min(want.lines().count()));
+    panic!(
+        "{what} differs at line {}:\n got: {:?}\nwant: {:?}\n(got {} bytes, want {} bytes)",
+        line + 1,
+        got.lines().nth(line),
+        want.lines().nth(line),
+        got.len(),
+        want.len()
+    );
+}
+
+#[tokio::test]
+async fn export_json_matches_crg() {
+    let q = open_fixture();
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("nested/graph.json");
+    let written = export_json(&q, &out).await.unwrap();
+    assert_eq!(written, out);
+    let text = std::fs::read_to_string(&out).unwrap();
+    assert!(text.ends_with("}\n"), "json.dump plus a newline");
+    let got: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(canonical(got), canonical(golden("export.json")));
+    // The temporary file of the atomic write is gone.
+    let names: Vec<_> = std::fs::read_dir(out.parent().unwrap())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(names, vec![std::ffi::OsString::from("graph.json")]);
+}
+
+#[tokio::test]
+async fn export_graphml_matches_crg() {
+    let q = open_fixture();
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("graph.graphml");
+    assert_eq!(export_graphml(&q, &out).await.unwrap(), out);
+    assert_same_text(
+        &std::fs::read(&out).unwrap(),
+        &golden_bytes("export.graphml"),
+        "graph.graphml",
+    );
+}
+
+#[tokio::test]
+async fn export_cypher_matches_crg() {
+    let q = open_fixture();
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("graph.cypher");
+    assert_eq!(export_cypher(&q, &out).await.unwrap(), out);
+    assert_same_text(
+        &std::fs::read(&out).unwrap(),
+        &golden_bytes("export.cypher"),
+        "graph.cypher",
+    );
+}
+
+#[tokio::test]
+async fn cypher_escapes_quotes_and_backslash() {
+    // The first node and the edges it starts become `a'b\c`.
+    let q = open_fixture_with_sql(
+        r"update edges set source_qualified = 'a''b\c'
+              where source_qualified = (select qualified_name from nodes
+                                        where id = (select min(id) from nodes));
+          update nodes set qualified_name = 'a''b\c', name = 'a''b\c'
+              where id = (select min(id) from nodes);",
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("graph.cypher");
+    export_cypher(&q, &out).await.unwrap();
+    let text = std::fs::read_to_string(&out).unwrap();
+    // _cypher_escape: backslash doubled first, then the quote escaped.
+    assert!(
+        text.contains(r"{qualified_name: 'a\'b\\c', name: 'a\'b\\c', "),
+        "{text}"
+    );
+    assert!(
+        text.contains(r"MATCH (a {qualified_name: 'a\'b\\c'}), "),
+        "{text}"
+    );
+}
+
+/// Every file of a directory, by name.
+fn dir_files(dir: &std::path::Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+    std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| {
+            let e = e.unwrap();
+            (
+                e.file_name().to_string_lossy().into_owned(),
+                std::fs::read(e.path()).unwrap(),
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn export_obsidian_matches_crg() {
+    let q = open_fixture();
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("obsidian");
+    assert_eq!(export_obsidian(&q, &out).await.unwrap(), out);
+    let got = dir_files(&out);
+    let want = dir_files(&fixture_dir().join("golden/obsidian"));
+    assert_eq!(
+        got.keys().collect::<Vec<_>>(),
+        want.keys().collect::<Vec<_>>()
+    );
+    for (name, bytes) in &want {
+        assert_same_text(&got[name], bytes, name);
+    }
+}
+
+#[tokio::test]
+async fn export_obsidian_keeps_other_files() {
+    // Like the CRG, the exporter only writes its own pages and never deletes.
+    let q = open_fixture();
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("obsidian");
+    std::fs::create_dir_all(&out).unwrap();
+    std::fs::write(out.join("my-notes.md"), "mine").unwrap();
+    export_obsidian(&q, &out).await.unwrap();
+    assert_eq!(
+        std::fs::read_to_string(out.join("my-notes.md")).unwrap(),
+        "mine"
+    );
+}
+
+#[test]
+fn obsidian_slug_and_yaml_scalar_follow_crg() {
+    assert_eq!(obsidian_slug("__init__"), "init");
+    assert_eq!(obsidian_slug("Foo.Bar baz_qux"), "foobar-baz-qux");
+    assert_eq!(obsidian_slug("!!!"), "unnamed");
+    assert_eq!(obsidian_slug(&"a".repeat(150)).len(), 100);
+    assert_eq!(yaml_scalar(&json!(3)), "3");
+    assert_eq!(yaml_scalar(&json!(true)), "true");
+    assert_eq!(yaml_scalar(&json!("a: \"b\"\n")), r#""a: \"b\"\n""#);
 }

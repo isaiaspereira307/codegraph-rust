@@ -1,4 +1,4 @@
-# ABOUTME: Runs code-review-graph's visualize functions on a graph.db and writes golden JSON files.
+# ABOUTME: Runs code-review-graph's visualize functions and exporters on a graph.db and writes golden files.
 # ABOUTME: Usage: uv run --frozen --project ../code-review-graph python crg_golden.py <graph.db> <out-dir>
 """Golden outputs for the Rust port of ``code-review-graph visualize``.
 
@@ -31,6 +31,12 @@ import sys
 import tempfile
 from pathlib import Path
 
+from code_review_graph.exports import (
+    export_graphml,
+    export_json,
+    export_neo4j_cypher,
+    export_obsidian_vault,
+)
 from code_review_graph.graph import GraphStore
 from code_review_graph.visualization import _aggregate_community, _aggregate_file, export_graph_data
 
@@ -128,6 +134,14 @@ def main() -> int:
                 out_dir, "nb_cases.json",
                 {"views": NEIGHBOURHOOD_CASES, "errors": ERROR_CASES},
             )
+            # The --format exports, written exactly as the CRG writes them.
+            export_json(store, out_dir / "export.json")
+            export_graphml(store, out_dir / "export.graphml")
+            export_neo4j_cypher(store, out_dir / "export.cypher")
+            vault = out_dir / "obsidian"
+            # The exporter never deletes, so start from an empty vault.
+            shutil.rmtree(vault, ignore_errors=True)
+            export_obsidian_vault(store, vault)
         finally:
             store.close()
     return 0
