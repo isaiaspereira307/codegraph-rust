@@ -40,6 +40,6 @@ pub enum VisualizeError {
     #[error("{0}")]
     InvalidArgs(String),
     /// Reading the store failed.
-    #[error("{0}")]
+    #[error("{0:#}")]
     Store(#[from] anyhow::Error),
 }

@@ -914,7 +914,7 @@ pub(crate) fn extract(data: Value, spec: &NeighbourhoodSpec) -> Result<Value, Vi
             "seed_query": seed_query,
             "depth": spec.depth,
             "render_depth": spec.effective_render_depth(),
-            "hops": selected,
+            "hops": selected.iter().map(|(k, v)| (*k, *v)).collect::<std::collections::BTreeMap<_, _>>(),
             "frontier": frontier,
             "path": path,
             "path_directed": resolved.path_directed,

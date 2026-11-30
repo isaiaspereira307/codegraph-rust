@@ -121,5 +121,6 @@ Nenhuma afeta o `graphData` nos casos medidos acima. Todas foram aceitas nas rev
 - **Flow inexistente** (`--seed-flow`): a mensagem manda rodar `codegraph build`, não
   `code-review-graph postprocess`.
 - **`--format svg`** é recusado com `visualize: …` e exit 2 (o CRG precisa do matplotlib).
+- **Slugs do obsidian** são limitados a 100 caracteres, não bytes: um nome longo não ASCII pode passar de NAME_MAX (255 bytes) e fazer a exportação falhar, igual ao CRG.
 - **Bytes do HTML**: payload compacto e com chaves ordenadas (ver acima); o template em volta é
   byte a byte igual.

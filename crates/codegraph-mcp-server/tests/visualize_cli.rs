@@ -215,6 +215,18 @@ fn data_dir(repo: &Path) -> PathBuf {
 }
 
 #[test]
+fn visualize_export_to_a_directory_reports_path_and_reason() {
+    let repo = repo();
+    let blocked = data_dir(repo.path()).join("graph.graphml");
+    std::fs::create_dir_all(&blocked).unwrap();
+    let out = run(repo.path(), &["--format", "graphml"]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    let err = stderr(&out);
+    assert!(err.contains(&blocked.display().to_string()), "{err}");
+    assert!(err.contains("Is a directory"), "{err}");
+}
+
+#[test]
 fn visualize_format_graphml_writes_file() {
     let repo = repo();
     let out = run(repo.path(), &["--format", "graphml"]);

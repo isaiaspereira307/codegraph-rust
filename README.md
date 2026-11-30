@@ -107,7 +107,7 @@ codegraph uninstall .           # remove what init installed (keeps the graph; -
 
 An opt-in git post-commit hook keeps the graph fresh: `codegraph hooks git install`.
 
-## Visualizar o grafo
+## Visualizing the graph
 
 `codegraph visualize` is a port of code-review-graph's `visualize`: the same pages, data and
 exports, written to `.code-review-graph/` (or `--data-dir`). It is a CLI command only, as in
@@ -121,7 +121,7 @@ codegraph visualize . --format graphml  # graph.graphml; also json, cypher, obsi
 
 Other seeds: `--seed-symbol X` (repeatable), `--seed-file <glob>`, `--seed-flow <name|id>`,
 `--path-from A --path-to B`, sized by `--depth`, `--render-depth` and `--max-nodes`. The page loads
-`d3.v7.min.js` from next to `graph.html` and works offline. Parity with code-review-graph is
+`d3.v7.min.js` from next to `graph.html`; with `--serve` it works offline (D3 is copied next to the page and served locally). Parity with code-review-graph is
 measured in `docs/parity/visualize.md`.
 
 ## Tools

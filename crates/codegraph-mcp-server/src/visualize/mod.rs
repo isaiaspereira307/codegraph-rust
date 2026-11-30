@@ -50,6 +50,11 @@ fn store_error(err: impl std::fmt::Display) -> VisualizeError {
     VisualizeError::Store(anyhow::anyhow!("{err}"))
 }
 
+/// An I/O failure that names the path it happened on (`cannot write <path>: <os error>`).
+fn io_error(action: &str, path: &Path, err: std::io::Error) -> VisualizeError {
+    store_error(format!("cannot {action} {}: {err}", path.display()))
+}
+
 fn mode_name(mode: RenderMode) -> &'static str {
     match mode {
         RenderMode::Auto => "auto",
@@ -101,13 +106,7 @@ pub async fn render_html(
              neighbourhood with --seed-symbol / --seed-file / --seed-flow."
         );
     }
-    let report = seeded.then(|| {
-        let mut report = seed_report(&data);
-        if data.get("neighbourhood").is_none() {
-            report.max_nodes = spec.max_nodes;
-        }
-        report
-    });
+    let report = seeded.then(|| seed_report(&data));
 
     let effective_mode = if seeded {
         RenderMode::Full
@@ -145,14 +144,15 @@ pub async fn render_html(
 
     let dir = out.parent().filter(|p| !p.as_os_str().is_empty());
     let dir = dir.unwrap_or_else(|| Path::new("."));
-    std::fs::create_dir_all(dir).map_err(store_error)?;
+    std::fs::create_dir_all(dir).map_err(|e| io_error("create", dir, e))?;
 
     // Trusted tags go in BEFORE the graph data: a node named __D3_SCRIPTS__ must stay text.
     let html = template.replace("__D3_SCRIPTS__", &d3_script_tags());
     let (sidecar_tag, expr, sidecar_path) = if opts.sidecar {
         let name = sidecar_name(out);
         let path = dir.join(&name);
-        std::fs::write(&path, format!("{SIDECAR_GLOBAL} = {data_json};\n")).map_err(store_error)?;
+        std::fs::write(&path, format!("{SIDECAR_GLOBAL} = {data_json};\n"))
+            .map_err(|e| io_error("write", &path, e))?;
         (
             format!(r#"<script src="{name}"></script>"#),
             SIDECAR_GLOBAL.to_string(),
@@ -164,7 +164,7 @@ pub async fn render_html(
     let html = html
         .replace("__SIDECAR_SCRIPT__", &sidecar_tag)
         .replace("__GRAPH_DATA__", &expr);
-    std::fs::write(out, html).map_err(store_error)?;
+    std::fs::write(out, html).map_err(|e| io_error("write", out, e))?;
     if let Err(err) = std::fs::write(dir.join(D3_LOCAL_FILENAME), D3_BYTES) {
         tracing::warn!(
             "Could not write {D3_LOCAL_FILENAME} ({err}); page will use the CDN fallback."

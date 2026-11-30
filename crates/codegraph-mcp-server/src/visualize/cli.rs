@@ -107,6 +107,12 @@ impl From<VisualizeError> for Failure {
     }
 }
 
+/// CRG: `args.seed_changed_base or "HEAD~1"` (empty counts as unset).
+fn seed_base(base: Option<&str>) -> &str {
+    base.filter(|b| !b.is_empty())
+        .unwrap_or(SEED_CHANGED_DEFAULT_BASE)
+}
+
 /// Python truthiness of an optional string flag.
 fn given(value: &Option<String>) -> bool {
     value.as_deref().is_some_and(|v| !v.is_empty())
@@ -356,10 +362,7 @@ fn run_inner(args: &VisualizeArgs) -> Result<(), Failure> {
 
     let mut seed_files = args.seed_file.clone();
     if args.seed_changed {
-        let base = args
-            .seed_changed_base
-            .as_deref()
-            .unwrap_or(SEED_CHANGED_DEFAULT_BASE);
+        let base = seed_base(args.seed_changed_base.as_deref());
         let changed = changed_seed_files(&repo, base)?;
         if changed.is_empty() {
             eprintln!("No changed files against {base}; nothing to seed.");
@@ -417,4 +420,16 @@ fn run_inner(args: &VisualizeArgs) -> Result<(), Failure> {
         println!("Open in browser to explore.");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod seed_base_tests {
+    use super::seed_base;
+
+    #[test]
+    fn empty_or_missing_base_is_head_minus_one() {
+        assert_eq!(seed_base(None), "HEAD~1");
+        assert_eq!(seed_base(Some("")), "HEAD~1");
+        assert_eq!(seed_base(Some("main")), "main");
+    }
 }
