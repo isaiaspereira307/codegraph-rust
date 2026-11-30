@@ -298,45 +298,117 @@ fn get(addr: std::net::SocketAddr, request: &str) -> String {
     response
 }
 
-#[test]
-fn serve_rejects_path_traversal() {
+/// A server on a free port over `dir`, which mirrors the default layout: the generated page
+/// next to the graph database, its WAL and the write lock.
+fn serve_store_dir() -> (tempfile::TempDir, std::net::SocketAddr) {
     let root = tempfile::tempdir().unwrap();
-    let out_dir = root.path().join("out");
+    let out_dir = root.path().join(".code-review-graph");
     std::fs::create_dir_all(&out_dir).unwrap();
     std::fs::write(out_dir.join("graph.html"), "<html>ok</html>").unwrap();
     std::fs::write(out_dir.join("graph.data.js"), "window.x = 1;").unwrap();
-    std::fs::write(root.path().join("graph.db"), "secret").unwrap();
+    for store_file in ["graph.db", "graph.db-wal", "graph.db-shm", "write.lock"] {
+        std::fs::write(out_dir.join(store_file), "secret").unwrap();
+    }
+    std::fs::write(root.path().join("outside.html"), "secret").unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
     std::thread::spawn(move || codegraph_mcp_server::visualize::serve_on(listener, &out_dir));
+    (root, addr)
+}
 
-    let ok = get(addr, "GET /graph.html HTTP/1.1\r\nHost: x\r\n\r\n");
+fn get_path(addr: std::net::SocketAddr, path: &str) -> String {
+    get(
+        addr,
+        &format!(
+            "GET {path} HTTP/1.1\r\nHost: localhost:{}\r\n\r\n",
+            addr.port()
+        ),
+    )
+}
+
+#[test]
+fn serve_rejects_path_traversal() {
+    let (_root, addr) = serve_store_dir();
+
+    let ok = get_path(addr, "/graph.html");
     assert!(ok.starts_with("HTTP/1.1 200 "), "{ok}");
     assert!(ok.contains("Content-Type: text/html"), "{ok}");
     assert!(ok.ends_with("<html>ok</html>"), "{ok}");
 
-    let js = get(addr, "GET /graph.data.js?v=1 HTTP/1.1\r\n\r\n");
+    let js = get_path(addr, "/graph.data.js?v=1");
     assert!(js.starts_with("HTTP/1.1 200 "), "{js}");
     assert!(js.contains("Content-Type: text/javascript"), "{js}");
 
     for path in [
-        "/../graph.db",
-        "/%2e%2e/graph.db",
-        "/..%2fgraph.db",
+        "/../outside.html",
+        "/%2e%2e/outside.html",
+        "/..%2foutside.html",
+        "/d3.v7.min.js",
         "/missing.html",
         "/",
         "/%",
     ] {
-        let resp = get(addr, &format!("GET {path} HTTP/1.1\r\n\r\n"));
+        let resp = get_path(addr, path);
         assert!(resp.starts_with("HTTP/1.1 404 "), "{path}: {resp}");
         assert!(!resp.contains("secret"), "{path}: {resp}");
     }
 
     let post = get(
         addr,
-        "POST /graph.html HTTP/1.1\r\nContent-Length: 0\r\n\r\n",
+        "POST /graph.html HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n",
     );
     assert!(post.starts_with("HTTP/1.1 405 "), "{post}");
+}
+
+#[test]
+fn serve_refuses_store_files_in_output_dir() {
+    let (_root, addr) = serve_store_dir();
+    for path in [
+        "/graph.db",
+        "/graph.db-wal",
+        "/graph.db-shm",
+        "/write.lock",
+        "/%67raph.db",
+    ] {
+        let resp = get_path(addr, path);
+        assert!(resp.starts_with("HTTP/1.1 404 "), "{path}: {resp}");
+        assert!(!resp.contains("secret"), "{path}: {resp}");
+    }
+}
+
+#[test]
+fn serve_checks_host_header() {
+    let (_root, addr) = serve_store_dir();
+    let port = addr.port();
+    for host in [
+        "localhost".to_string(),
+        "LOCALHOST".to_string(),
+        "127.0.0.1".to_string(),
+        format!("localhost:{port}"),
+        format!("127.0.0.1:{port}"),
+    ] {
+        let resp = get(
+            addr,
+            &format!("GET /graph.html HTTP/1.1\r\nHost: {host}\r\n\r\n"),
+        );
+        assert!(resp.starts_with("HTTP/1.1 200 "), "{host}: {resp}");
+    }
+    for host in [
+        "evil.example".to_string(),
+        format!("evil.example:{port}"),
+        format!("localhost:{}", port.wrapping_add(1)),
+        "localhost.evil.example".to_string(),
+        "127.0.0.1.nip.io".to_string(),
+    ] {
+        let resp = get(
+            addr,
+            &format!("GET /graph.html HTTP/1.1\r\nHost: {host}\r\n\r\n"),
+        );
+        assert!(resp.starts_with("HTTP/1.1 403 "), "{host}: {resp}");
+        assert!(!resp.contains("<html>ok</html>"), "{host}: {resp}");
+    }
+    let missing = get(addr, "GET /graph.html HTTP/1.1\r\n\r\n");
+    assert!(missing.starts_with("HTTP/1.1 400 "), "{missing}");
 }
 
 #[test]

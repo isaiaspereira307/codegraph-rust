@@ -567,36 +567,71 @@ pub fn serve(dir: &Path, port: u16) -> anyhow::Result<()> {
 }
 
 /// The `serve` loop on an already bound listener (tests bind port 0). Answers GET requests
-/// for plain file names that exist directly in `dir`; everything else is a 404 (or 405).
+/// for the files `codegraph visualize` generates in `dir` ([`SERVED_FILES`]); anything else
+/// is a 404 (or 405). The `Host` header must name localhost or 127.0.0.1, optionally with the
+/// bound port (400 when missing, 403 otherwise), so a DNS-rebinding page cannot read it.
 #[doc(hidden)]
 pub fn serve_on(listener: std::net::TcpListener, dir: &Path) -> anyhow::Result<()> {
+    let port = listener.local_addr()?.port();
     let dir = std::sync::Arc::new(dir.to_path_buf());
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
         let dir = std::sync::Arc::clone(&dir);
         // One thread per connection: a browser's idle pre-connect must not stall the page.
         std::thread::spawn(move || {
-            let _ = handle_connection(stream, &dir);
+            let _ = handle_connection(stream, &dir, port);
         });
     }
     Ok(())
 }
 
-fn handle_connection(mut stream: std::net::TcpStream, dir: &Path) -> std::io::Result<()> {
+/// The only names `--serve` answers: the page, its sidecar and D3. The CLI always writes
+/// `graph.html`, so the sidecar is always `graph.data.js`. The graph database, its WAL and
+/// the write lock live in the same directory by default and must never be served.
+const SERVED_FILES: &[&str] = &["graph.html", "graph.data.js", D3_LOCAL_FILENAME];
+
+/// True when a `Host` header value names this server: localhost or 127.0.0.1, with no port
+/// or the bound one.
+fn allowed_host(host: &str, port: u16) -> bool {
+    let host = host.trim();
+    let (name, host_port) = match host.rsplit_once(':') {
+        Some((name, p)) => (name, Some(p)),
+        None => (host, None),
+    };
+    let name_ok = name.eq_ignore_ascii_case("localhost") || name == "127.0.0.1";
+    name_ok && host_port.is_none_or(|p| p.parse::<u16>().ok() == Some(port))
+}
+
+fn handle_connection(
+    mut stream: std::net::TcpStream,
+    dir: &Path,
+    port: u16,
+) -> std::io::Result<()> {
     use std::io::{BufRead, BufReader, Read, Write};
     stream.set_read_timeout(Some(std::time::Duration::from_secs(10)))?;
     let mut reader = BufReader::new((&stream).take(MAX_REQUEST_HEAD));
     let mut request_line = String::new();
     reader.read_line(&mut request_line)?;
+    let mut host: Option<String> = None;
     loop {
         let mut header = String::new();
         if reader.read_line(&mut header)? == 0 || header.trim_end().is_empty() {
             break;
         }
+        if let Some((name, value)) = header.split_once(':')
+            && name.trim().eq_ignore_ascii_case("host")
+        {
+            host = Some(value.trim().to_string());
+        }
     }
     let mut parts = request_line.split_whitespace();
     let (method, target) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
-    let (status, content_type, body) = if method != "GET" {
+    let text = "text/plain; charset=utf-8";
+    let (status, content_type, body) = if host.is_none() {
+        ("400 Bad Request", text, b"Missing Host header".to_vec())
+    } else if !host.as_deref().is_some_and(|h| allowed_host(h, port)) {
+        ("403 Forbidden", text, b"Forbidden".to_vec())
+    } else if method != "GET" {
         (
             "405 Method Not Allowed",
             "text/plain; charset=utf-8",
@@ -634,12 +669,12 @@ fn not_found() -> (&'static str, &'static str, Vec<u8>) {
     )
 }
 
-/// The file a request target names, if it is a plain file name (no `/`, `\` or `..` after
-/// percent-decoding) of a regular file directly inside `dir`.
+/// The file a request target names, if it is one of [`SERVED_FILES`] (after percent-decoding)
+/// and a regular file directly inside `dir`.
 fn served_file(dir: &Path, target: &str) -> Option<(PathBuf, &'static str)> {
     let path = target.split(['?', '#']).next()?;
     let name = percent_decode(path.strip_prefix('/')?)?;
-    if name.is_empty() || name.contains(['/', '\\', '\0']) || name.contains("..") {
+    if !SERVED_FILES.contains(&name.as_str()) {
         return None;
     }
     let file = dir.join(&name);
