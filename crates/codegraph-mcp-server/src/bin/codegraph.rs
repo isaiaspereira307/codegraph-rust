@@ -193,6 +193,9 @@ enum Commands {
         target: tool_cli::ToolTarget,
     },
 
+    #[command(about = "Generate an interactive HTML graph visualisation")]
+    Visualize(codegraph_mcp_server::visualize::VisualizeArgs),
+
     #[command(about = "List transitive dependents of nodes or files")]
     Impact {
         #[arg(long, value_delimiter = ',', help = "Node ids, comma separated")]
@@ -649,6 +652,15 @@ fn main() -> Result<()> {
         };
         std::process::exit(code);
     }
+    if let Commands::Visualize(ref args) = cli.command {
+        // Reads the graph file directly; needs no provider configuration.
+        let filter = if cli.verbose { "info" } else { "warn" };
+        let _ = tracing_subscriber::fmt()
+            .with_writer(io::stderr)
+            .with_env_filter(EnvFilter::new(filter))
+            .try_init();
+        std::process::exit(codegraph_mcp_server::visualize::run(args));
+    }
     if let Some(action) = quick_tool_call(&cli.command) {
         // SAFETY: No async runtime or application threads have been started yet.
         return unsafe { tool_cli::run(&action, cli.verbose, cli.config.as_deref()) };
@@ -795,6 +807,7 @@ async fn run_cli(cli: Cli) -> Result<()> {
         | Commands::Doctor { .. }
         | Commands::DetectChanges { .. }
         | Commands::PrReport { .. }
+        | Commands::Visualize(_)
         | Commands::GraphStatus { .. }
         | Commands::Impact { .. }
         | Commands::Query { .. }

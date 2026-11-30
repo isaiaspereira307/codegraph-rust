@@ -1,0 +1,353 @@
+// ABOUTME: End-to-end checks of `codegraph visualize`: flags, exit codes, messages and output files.
+// ABOUTME: Runs the shipped binary on a copy of the visualize fixture graph, plus the `--serve` file server.
+
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+const SEED: &str = "/tmp/cgviz.SVKXpt/python/app/core.py::Base.run";
+
+/// A temporary repository holding a copy of the fixture graph.
+fn repo() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let db_dir = dir.path().join(".code-review-graph");
+    std::fs::create_dir_all(&db_dir).unwrap();
+    let src = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../codegraph-graph/tests/fixtures/visualize/graph.db"
+    );
+    std::fs::copy(src, db_dir.join("graph.db")).unwrap();
+    dir
+}
+
+fn run(project: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_codegraph"))
+        .arg("visualize")
+        .args(args)
+        .current_dir(project)
+        .env("CODEGRAPH_CONFIG_PATH", project.join("missing-config.toml"))
+        .env("CODEGRAPH_DEBUG", "0")
+        .output()
+        .unwrap()
+}
+
+fn stdout(out: &Output) -> String {
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+fn stderr(out: &Output) -> String {
+    String::from_utf8_lossy(&out.stderr).into_owned()
+}
+
+fn html_path(repo: &Path) -> PathBuf {
+    std::path::absolute(repo)
+        .unwrap()
+        .join(".code-review-graph")
+        .join("graph.html")
+}
+
+#[test]
+fn visualize_writes_graph_html() {
+    let repo = repo();
+    let out = run(repo.path(), &[]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let text = stdout(&out);
+    let html = html_path(repo.path());
+    assert!(
+        text.contains(&format!("Visualisation (auto): {}", html.display())),
+        "{text}"
+    );
+    assert!(text.contains("Open in browser to explore."), "{text}");
+    assert!(html.is_file());
+    assert!(html.with_file_name("d3.v7.min.js").is_file());
+}
+
+#[test]
+fn visualize_accepts_positional_path_and_data_dir() {
+    let repo = repo();
+    let invoker = tempfile::tempdir().unwrap();
+    let data_dir = repo.path().join("exports/nested");
+    let out = run(
+        invoker.path(),
+        &[
+            repo.path().to_str().unwrap(),
+            "--mode",
+            "file",
+            "--data-dir",
+            data_dir.to_str().unwrap(),
+            "--sidecar",
+        ],
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let text = stdout(&out);
+    assert!(text.contains("Visualisation (file): "), "{text}");
+    assert!(data_dir.join("graph.html").is_file());
+    assert!(
+        text.contains(&format!(
+            "Payload sidecar: {}",
+            data_dir.join("graph.data.js").display()
+        )),
+        "{text}"
+    );
+}
+
+#[test]
+fn visualize_seeded_view_describes_seed() {
+    let repo = repo();
+    let out = run(repo.path(), &["--repo", ".", "--seed-symbol", SEED]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(
+        stdout(&out).contains(&format!(
+            "Visualisation (neighbourhood of {SEED}, depth 2): "
+        )),
+        "{}",
+        stdout(&out)
+    );
+}
+
+#[test]
+fn visualize_seeded_max_nodes_reports_trimmed_hops() {
+    let repo = repo();
+    let out = run(repo.path(), &["--seed-symbol", SEED, "--max-nodes", "5"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(
+        stdout(&out)
+            .contains("  --max-nodes 5 trimmed the outer hops; every seed kept, 5 nodes shipped\n"),
+        "{}",
+        stdout(&out)
+    );
+}
+
+#[test]
+fn visualize_seeded_max_nodes_reports_dropped_seeds() {
+    let repo = repo();
+    let out = run(
+        repo.path(),
+        &[
+            "--seed-file",
+            "/tmp/cgviz.SVKXpt/python/app/*.py",
+            "--max-nodes",
+            "5",
+        ],
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(
+        stdout(&out).contains(
+            "  --max-nodes 5 kept the 5 best-connected of 33 seed nodes; 28 seeds and every \
+             context hop were dropped\n"
+        ),
+        "{}",
+        stdout(&out)
+    );
+}
+
+#[test]
+fn visualize_rejects_unknown_seed() {
+    let repo = repo();
+    let out = run(repo.path(), &["--seed-symbol", "does_not_exist"]);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert!(stderr(&out).starts_with("visualize: "), "{}", stderr(&out));
+    assert!(!html_path(repo.path()).exists());
+}
+
+#[test]
+fn visualize_rejects_depth_without_seed() {
+    let repo = repo();
+    let out = run(repo.path(), &["--depth", "3"]);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert!(
+        stderr(&out).contains("--depth only applies to a seeded view"),
+        "{}",
+        stderr(&out)
+    );
+}
+
+#[test]
+fn visualize_rejects_negative_depth() {
+    let repo = repo();
+    let out = run(repo.path(), &["--seed-symbol", SEED, "--depth", "-1"]);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert_eq!(stderr(&out), "visualize: depth must be >= 0, got -1\n");
+    let out = run(repo.path(), &["--seed-symbol", SEED, "--max-nodes", "-3"]);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert_eq!(stderr(&out), "visualize: max-nodes must be >= 1, got -3\n");
+}
+
+#[test]
+fn visualize_rejects_aggregate_with_seed() {
+    let repo = repo();
+    let out = run(repo.path(), &["--mode", "community", "--seed-symbol", SEED]);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert!(
+        stderr(&out).starts_with("visualize: --mode community aggregates the graph into bubbles"),
+        "{}",
+        stderr(&out)
+    );
+}
+
+#[test]
+fn visualize_rejects_seed_changed_base_without_seed_changed() {
+    let repo = repo();
+    let out = run(repo.path(), &["--seed-changed-base", "HEAD"]);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert_eq!(
+        stderr(&out),
+        "visualize: --seed-changed-base requires --seed-changed\n"
+    );
+}
+
+#[test]
+fn visualize_rejects_svg() {
+    let repo = repo();
+    let out = run(repo.path(), &["--format", "svg"]);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert_eq!(
+        stderr(&out),
+        "visualize: SVG export is not supported; use --format html\n"
+    );
+}
+
+#[test]
+fn visualize_other_formats_not_yet_supported() {
+    let repo = repo();
+    let out = run(repo.path(), &["--format", "json"]);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert!(stderr(&out).starts_with("visualize: "), "{}", stderr(&out));
+    assert!(
+        stderr(&out).contains("not yet supported"),
+        "{}",
+        stderr(&out)
+    );
+    let out = run(repo.path(), &["--format", "json", "--sidecar"]);
+    assert_eq!(
+        stderr(&out),
+        "visualize: --sidecar has no effect on --format json\n"
+    );
+}
+
+#[test]
+fn visualize_without_graph_fails() {
+    let empty = tempfile::tempdir().unwrap();
+    let out = run(empty.path(), &[]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(
+        stderr(&out).starts_with("visualize: no graph at "),
+        "{}",
+        stderr(&out)
+    );
+    assert!(!empty.path().join(".code-review-graph").exists());
+}
+
+fn git(dir: &Path, args: &[&str]) {
+    let status = Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    assert!(status.status.success(), "{status:?}");
+}
+
+#[test]
+fn visualize_seed_changed_without_changes() {
+    let repo = tempfile::tempdir().unwrap();
+    git(repo.path(), &["init", "-q"]);
+    std::fs::write(repo.path().join("zz_not_in_graph.py"), "x = 1\n").unwrap();
+    git(repo.path(), &["add", "zz_not_in_graph.py"]);
+    git(repo.path(), &["commit", "-q", "-m", "init"]);
+    let db_dir = repo.path().join(".code-review-graph");
+    std::fs::create_dir_all(&db_dir).unwrap();
+    std::fs::copy(
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../codegraph-graph/tests/fixtures/visualize/graph.db"
+        ),
+        db_dir.join("graph.db"),
+    )
+    .unwrap();
+    let out = run(
+        repo.path(),
+        &["--seed-changed", "--seed-changed-base", "HEAD"],
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert_eq!(
+        stderr(&out),
+        "No changed files against HEAD; nothing to seed.\n"
+    );
+    assert!(!db_dir.join("graph.html").exists());
+
+    // A tracked edit becomes a file seed; this one is not in the fixture graph.
+    std::fs::write(repo.path().join("zz_not_in_graph.py"), "x = 2\n").unwrap();
+    let out = run(
+        repo.path(),
+        &["--seed-changed", "--seed-changed-base", "HEAD"],
+    );
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert_eq!(
+        stderr(&out),
+        "visualize: no indexed file matches: zz_not_in_graph.py\n"
+    );
+}
+
+fn get(addr: std::net::SocketAddr, request: &str) -> String {
+    let mut stream = TcpStream::connect(addr).unwrap();
+    stream.write_all(request.as_bytes()).unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    response
+}
+
+#[test]
+fn serve_rejects_path_traversal() {
+    let root = tempfile::tempdir().unwrap();
+    let out_dir = root.path().join("out");
+    std::fs::create_dir_all(&out_dir).unwrap();
+    std::fs::write(out_dir.join("graph.html"), "<html>ok</html>").unwrap();
+    std::fs::write(out_dir.join("graph.data.js"), "window.x = 1;").unwrap();
+    std::fs::write(root.path().join("graph.db"), "secret").unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    std::thread::spawn(move || codegraph_mcp_server::visualize::serve_on(listener, &out_dir));
+
+    let ok = get(addr, "GET /graph.html HTTP/1.1\r\nHost: x\r\n\r\n");
+    assert!(ok.starts_with("HTTP/1.1 200 "), "{ok}");
+    assert!(ok.contains("Content-Type: text/html"), "{ok}");
+    assert!(ok.ends_with("<html>ok</html>"), "{ok}");
+
+    let js = get(addr, "GET /graph.data.js?v=1 HTTP/1.1\r\n\r\n");
+    assert!(js.starts_with("HTTP/1.1 200 "), "{js}");
+    assert!(js.contains("Content-Type: text/javascript"), "{js}");
+
+    for path in [
+        "/../graph.db",
+        "/%2e%2e/graph.db",
+        "/..%2fgraph.db",
+        "/missing.html",
+        "/",
+        "/%",
+    ] {
+        let resp = get(addr, &format!("GET {path} HTTP/1.1\r\n\r\n"));
+        assert!(resp.starts_with("HTTP/1.1 404 "), "{path}: {resp}");
+        assert!(!resp.contains("secret"), "{path}: {resp}");
+    }
+
+    let post = get(
+        addr,
+        "POST /graph.html HTTP/1.1\r\nContent-Length: 0\r\n\r\n",
+    );
+    assert!(post.starts_with("HTTP/1.1 405 "), "{post}");
+}
+
+#[test]
+fn serve_reports_busy_port() {
+    let busy = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = busy.local_addr().unwrap().port();
+    let dir = tempfile::tempdir().unwrap();
+    let err = codegraph_mcp_server::visualize::serve(dir.path(), port).unwrap_err();
+    assert!(
+        err.to_string()
+            .starts_with(&format!("cannot bind 127.0.0.1:{port}: ")),
+        "{err}"
+    );
+}

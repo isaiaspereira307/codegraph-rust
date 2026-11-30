@@ -599,7 +599,7 @@ fn resolve_flow(
         });
     let Some(chosen) = chosen else {
         return Err(unresolved(format!(
-            "no execution flow matches {}; run 'code-review-graph postprocess' to detect flows",
+            "no execution flow matches {}; run 'codegraph build' to detect flows",
             py_repr(&sanitize_name(query))
         )));
     };

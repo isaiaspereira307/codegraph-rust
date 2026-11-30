@@ -332,7 +332,13 @@ async fn neighbourhood_errors_match_crg() {
             continue;
         };
         let err = export_graph_data(&q, &spec).await.expect_err(case);
-        assert_eq!(err.to_string(), messages[case].as_str().unwrap(), "{case}");
+        // The Rust port points at its own command for detecting flows; the golden keeps
+        // the CRG wording, so substitute it here instead of editing the golden.
+        let expected = messages[case].as_str().unwrap().replace(
+            "run 'code-review-graph postprocess' to detect flows",
+            "run 'codegraph build' to detect flows",
+        );
+        assert_eq!(err.to_string(), expected, "{case}");
         checked += 1;
     }
     assert_eq!(checked, cases.as_object().unwrap().len() - 1);
