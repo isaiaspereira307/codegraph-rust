@@ -1,10 +1,14 @@
 // ABOUTME: Data side of `codegraph visualize`, a port of code-review-graph's visualization.py.
 // ABOUTME: Public API, shared constants and the error type; the page itself lives in the server crate.
 
+mod aggregate;
 mod names;
 mod neighbourhood;
 mod payload;
 
+pub use aggregate::{
+    RenderMode, aggregate_community, aggregate_file, has_community_data, resolve_auto_mode,
+};
 pub use neighbourhood::NeighbourhoodSpec;
 pub use payload::export_graph_data;
 

@@ -32,7 +32,7 @@ import tempfile
 from pathlib import Path
 
 from code_review_graph.graph import GraphStore
-from code_review_graph.visualization import export_graph_data
+from code_review_graph.visualization import _aggregate_community, _aggregate_file, export_graph_data
 
 
 def write_json(out_dir: Path, name: str, data: object) -> None:
@@ -53,7 +53,10 @@ def main() -> int:
         shutil.copyfile(source, db)
         store = GraphStore(db)
         try:
-            write_json(out_dir, "full.json", export_graph_data(store))
+            full = export_graph_data(store)
+            write_json(out_dir, "full.json", full)
+            write_json(out_dir, "community.json", _aggregate_community(full))
+            write_json(out_dir, "file.json", _aggregate_file(full))
         finally:
             store.close()
     return 0

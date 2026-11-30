@@ -3,7 +3,10 @@
 
 use codegraph_graph::graph_query::GraphQuery;
 use codegraph_graph::sqlite_store::SqliteGraphStore;
-use codegraph_graph::visualize::{NeighbourhoodSpec, export_graph_data};
+use codegraph_graph::visualize::{
+    NeighbourhoodSpec, RenderMode, aggregate_community, aggregate_file, export_graph_data,
+    has_community_data, resolve_auto_mode,
+};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use tempfile::TempDir;
@@ -167,4 +170,78 @@ async fn seeded_spec_is_not_implemented_yet() {
     assert!(spec.is_active());
     assert!(!NeighbourhoodSpec::default().is_active());
     assert!(export_graph_data(&q, &spec).await.is_err());
+}
+
+/// `canonical` plus the aggregate-only orderings: super-nodes by id, super-edges by
+/// (source, target), and the inner lists of `community_details`.
+fn canonical_aggregate(value: Value) -> Value {
+    let mut value = canonical(value);
+    if let Some(nodes) = value.get_mut("nodes").and_then(Value::as_array_mut) {
+        sort_by_key(nodes, |n| {
+            format!("{:020}", n["id"].as_f64().unwrap_or(0.0) as i64 + (1 << 40))
+                + &n["qualified_name"].to_string()
+        });
+    }
+    if let Some(edges) = value.get_mut("edges").and_then(Value::as_array_mut) {
+        sort_by_key(edges, |e| format!("{}\0{}", e["source"], e["target"]));
+    }
+    if let Some(details) = value
+        .get_mut("community_details")
+        .and_then(Value::as_object_mut)
+    {
+        for detail in details.values_mut() {
+            *detail = canonical(detail.take());
+        }
+    }
+    value
+}
+
+#[tokio::test]
+async fn community_aggregate_matches_crg() {
+    let q = open_fixture();
+    let full = export_graph_data(&q, &NeighbourhoodSpec::default())
+        .await
+        .unwrap();
+    let got = aggregate_community(&full);
+    assert!(got["community_details"].get("-1").is_some());
+    assert_eq!(
+        canonical_aggregate(got),
+        canonical_aggregate(golden("community.json"))
+    );
+}
+
+#[tokio::test]
+async fn file_aggregate_matches_crg() {
+    // A file takes the community of its first node that has one, so the result
+    // depends on node order. Feed the CRG's own order to isolate the port; the
+    // Rust payload order is covered by `full_payload_is_deterministically_ordered`.
+    let full = golden("full.json");
+    assert_eq!(
+        canonical_aggregate(aggregate_file(&full)),
+        canonical_aggregate(golden("file.json"))
+    );
+}
+
+#[test]
+fn auto_mode_thresholds() {
+    assert_eq!(
+        resolve_auto_mode(3000, 9000, 3000, 9000, true),
+        RenderMode::Full
+    );
+    assert_eq!(
+        resolve_auto_mode(3001, 10, 3000, 9000, true),
+        RenderMode::Community
+    );
+    assert_eq!(
+        resolve_auto_mode(10, 9001, 3000, 9000, false),
+        RenderMode::File
+    );
+}
+
+#[test]
+fn aggregate_empty_graph() {
+    let empty = json!({"nodes": [], "edges": [], "stats": {}, "flows": [], "communities": []});
+    assert_eq!(aggregate_community(&empty)["nodes"], json!([]));
+    assert_eq!(aggregate_file(&empty)["nodes"], json!([]));
+    assert!(!has_community_data(&empty));
 }

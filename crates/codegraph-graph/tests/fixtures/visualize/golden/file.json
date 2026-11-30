@@ -1,0 +1,783 @@
+{
+ "communities": [
+  {
+   "cohesion": 0.7273,
+   "description": "Community of 9 nodes",
+   "dominant_language": "python",
+   "id": 8,
+   "level": 0,
+   "members": [
+    "/tmp/cgviz.SVKXpt/python/pkg/a.py::free",
+    "/tmp/cgviz.SVKXpt/python/pkg/b.py::helper",
+    "/tmp/cgviz.SVKXpt/python/pkg/b.py::Thing",
+    "/tmp/cgviz.SVKXpt/python/pkg/a.py::K.nested",
+    "/tmp/cgviz.SVKXpt/python/pkg/a.py::K",
+    "/tmp/cgviz.SVKXpt/python/pkg/a.py::K.build",
+    "/tmp/cgviz.SVKXpt/python/pkg/a.py::K.m",
+    "/tmp/cgviz.SVKXpt/python/pkg/a.py::K.make",
+    "/tmp/cgviz.SVKXpt/python/pkg/b.py::Thing.go"
+   ],
+   "name": "pkg-free",
+   "size": 9
+  },
+  {
+   "cohesion": 0.5,
+   "description": "Community of 9 nodes",
+   "dominant_language": "rust",
+   "id": 9,
+   "level": 0,
+   "members": [
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/disk.rs::Disk.open",
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/Glob.rs::upper",
+    "/tmp/cgviz.SVKXpt/rust-imports/util-lib/src/text.rs::shout",
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/glob.rs::lower",
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/mod.rs::Store.new",
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs::main",
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/config.rs::load",
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/mod.rs::Store",
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs::super_above_root"
+   ],
+   "name": "src-upper",
+   "size": 9
+  },
+  {
+   "cohesion": 0.44,
+   "description": "Split from app-inner",
+   "dominant_language": "python",
+   "id": 4,
+   "level": 1,
+   "members": [
+    "/tmp/cgviz.SVKXpt/python/app/core.py::worker",
+    "/tmp/cgviz.SVKXpt/python/tests/test_core.py::TestChild.helper_in_test",
+    "/tmp/cgviz.SVKXpt/python/tests/test_core.py::TestChild",
+    "/tmp/cgviz.SVKXpt/python/tests/test_core.py::check_param",
+    "/tmp/cgviz.SVKXpt/python/tests/test_core.py::TestPlain",
+    "/tmp/cgviz.SVKXpt/python/app/core.py::aio",
+    "/tmp/cgviz.SVKXpt/python/tests/test_core.py::TestChild.test_size",
+    "/tmp/cgviz.SVKXpt/python/tests/test_core.py::TestPlain.test_it"
+   ],
+   "name": "app-worker",
+   "size": 8
+  },
+  {
+   "cohesion": 0.3182,
+   "description": "Community of 7 nodes",
+   "dominant_language": "python",
+   "id": 2,
+   "level": 0,
+   "members": [
+    "/tmp/cgviz.SVKXpt/python/tests/test_core.py::child",
+    "/tmp/cgviz.SVKXpt/python/app/core.py::Child",
+    "/tmp/cgviz.SVKXpt/python/app/core.py::Child.size",
+    "/tmp/cgviz.SVKXpt/python/app/core.py::Child.__init__",
+    "/tmp/cgviz.SVKXpt/python/app/core.py::Child.build",
+    "/tmp/cgviz.SVKXpt/python/app/core.py::Child.run",
+    "/tmp/cgviz.SVKXpt/python/tests/test_core.py::TestChild.setUp"
+   ],
+   "name": "app-child",
+   "size": 7
+  },
+  {
+   "cohesion": 0.6,
+   "description": "Community of 7 nodes",
+   "dominant_language": "rust",
+   "id": 10,
+   "level": 0,
+   "members": [
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/disk.rs::Disk",
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs::Local",
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/config.rs::Tr",
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/disk.rs::Disk.new",
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/config.rs::Tr.run",
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs::Local.run",
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/disk.rs::Disk.run"
+   ],
+   "name": "src-tr",
+   "size": 7
+  },
+  {
+   "cohesion": 0.3333333333333333,
+   "description": "Split from app-inner",
+   "dominant_language": "python",
+   "id": 3,
+   "level": 1,
+   "members": [
+    "/tmp/cgviz.SVKXpt/python/app/util.py::other",
+    "/tmp/cgviz.SVKXpt/python/tests/test_core.py::test_run",
+    "/tmp/cgviz.SVKXpt/python/app/util.py::helper",
+    "/tmp/cgviz.SVKXpt/python/app/core.py::Child.Inner",
+    "/tmp/cgviz.SVKXpt/python/app/core.py::Inner.go"
+   ],
+   "name": "app-inner",
+   "size": 5
+  },
+  {
+   "cohesion": 0.375,
+   "description": "Split from app-inner",
+   "dominant_language": "python",
+   "id": 5,
+   "level": 1,
+   "members": [
+    "/tmp/cgviz.SVKXpt/python/app/core.py::guarded",
+    "/tmp/cgviz.SVKXpt/python/app/core.py::inner",
+    "/tmp/cgviz.SVKXpt/python/app/core.py::finish",
+    "/tmp/cgviz.SVKXpt/python/app/core.py::outer"
+   ],
+   "name": "app-finish",
+   "size": 4
+  },
+  {
+   "cohesion": 0.5,
+   "description": "Community of 4 nodes",
+   "dominant_language": "rust",
+   "id": 11,
+   "level": 0,
+   "members": [
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/repo.rs::Repo",
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/repo.rs::Repo.save",
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/repo.rs::Repo.new",
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs::typed_receiver"
+   ],
+   "name": "src-typed",
+   "size": 4
+  },
+  {
+   "cohesion": 0.75,
+   "description": "Community of 3 nodes",
+   "dominant_language": "python",
+   "id": 1,
+   "level": 0,
+   "members": [
+    "/tmp/cgviz.SVKXpt/python/app/core.py::Base.step",
+    "/tmp/cgviz.SVKXpt/python/app/core.py::Base.run",
+    "/tmp/cgviz.SVKXpt/python/app/core.py::Base"
+   ],
+   "name": "app-base",
+   "size": 3
+  },
+  {
+   "cohesion": 0.5,
+   "description": "Community of 3 nodes",
+   "dominant_language": "python",
+   "id": 6,
+   "level": 0,
+   "members": [
+    "/tmp/cgviz.SVKXpt/python/app/models.py::persist",
+    "/tmp/cgviz.SVKXpt/python/app/models.py::Model",
+    "/tmp/cgviz.SVKXpt/python/app/models.py::Model.save"
+   ],
+   "name": "app-model",
+   "size": 3
+  },
+  {
+   "cohesion": 0.5,
+   "description": "Community of 2 nodes",
+   "dominant_language": "python",
+   "id": 7,
+   "level": 0,
+   "members": [
+    "/tmp/cgviz.SVKXpt/python/app/util.py::Repo",
+    "/tmp/cgviz.SVKXpt/python/app/util.py::Repo.save"
+   ],
+   "name": "app-repo",
+   "size": 2
+  },
+  {
+   "cohesion": 0.25,
+   "description": "Community of 2 nodes",
+   "dominant_language": "rust",
+   "id": 12,
+   "level": 0,
+   "members": [
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/alt.rs::alt_call",
+    "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs::wildcard_use"
+   ],
+   "name": "src-wildcard",
+   "size": 2
+  }
+ ],
+ "edges": [
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/python/tests/test_core.py",
+   "target": "/tmp/cgviz.SVKXpt/python/app/core.py",
+   "weight": 8
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+   "target": "/tmp/cgviz.SVKXpt/rust-imports/util-lib/src/text.rs",
+   "weight": 2
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/python/tests/test_core.py",
+   "target": "/tmp/cgviz.SVKXpt/python/app/util.py",
+   "weight": 2
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/python/pkg/a.py",
+   "target": "/tmp/cgviz.SVKXpt/python/pkg/b.py",
+   "weight": 9
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/python/app/core.py",
+   "target": "/tmp/cgviz.SVKXpt/python/app/models.py",
+   "weight": 3
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+   "target": "/tmp/cgviz.SVKXpt/rust-imports/app/src/glob.rs",
+   "weight": 1
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+   "target": "/tmp/cgviz.SVKXpt/rust-imports/app/src/Glob.rs",
+   "weight": 1
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+   "target": "/tmp/cgviz.SVKXpt/rust-imports/app/src/config.rs",
+   "weight": 7
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/mod.rs",
+   "target": "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/disk.rs",
+   "weight": 2
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+   "target": "/tmp/cgviz.SVKXpt/rust-imports/app/src/repo.rs",
+   "weight": 3
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/mod.rs",
+   "target": "/tmp/cgviz.SVKXpt/rust-imports/app/src/config.rs",
+   "weight": 1
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/disk.rs",
+   "target": "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/mod.rs",
+   "weight": 1
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/python/app/core.py",
+   "target": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+   "weight": 1
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+   "target": "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/mod.rs",
+   "weight": 3
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/python/app/core.py",
+   "target": "/tmp/cgviz.SVKXpt/python/app/__init__.py",
+   "weight": 1
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/python/app/core.py",
+   "target": "/tmp/cgviz.SVKXpt/python/pkg/__init__.py",
+   "weight": 1
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+   "target": "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/alt.rs",
+   "weight": 2
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/python/app/core.py",
+   "target": "/tmp/cgviz.SVKXpt/rust-imports/app/src/Glob.rs",
+   "weight": 1
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/disk.rs",
+   "target": "/tmp/cgviz.SVKXpt/rust-imports/app/src/config.rs",
+   "weight": 3
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/python/app/__init__.py",
+   "target": "/tmp/cgviz.SVKXpt/python/app/util.py",
+   "weight": 1
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/python/app/core.py",
+   "target": "/tmp/cgviz.SVKXpt/python/app/util.py",
+   "weight": 4
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+   "target": "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/disk.rs",
+   "weight": 1
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/python/tests/test_core.py",
+   "target": "/tmp/cgviz.SVKXpt/python/app/__init__.py",
+   "weight": 1
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/python/app/__init__.py",
+   "target": "/tmp/cgviz.SVKXpt/python/app/core.py",
+   "weight": 1
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/python/pkg/a.py",
+   "target": "/tmp/cgviz.SVKXpt/python/pkg/__init__.py",
+   "weight": 1
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/python/app/core.py",
+   "target": "/tmp/cgviz.SVKXpt/python/tests/test_core.py",
+   "weight": 4
+  },
+  {
+   "kind": "DEPENDS_ON",
+   "source": "/tmp/cgviz.SVKXpt/python/app/util.py",
+   "target": "/tmp/cgviz.SVKXpt/python/tests/test_core.py",
+   "weight": 1
+  }
+ ],
+ "flows": [
+  {
+   "created_at": "2026-11-30 12:01:31",
+   "criticality": 0.54,
+   "depth": 1,
+   "entry_point_id": 47,
+   "file_count": 7,
+   "id": 1,
+   "name": "main",
+   "node_count": 7,
+   "path": [
+    47,
+    49,
+    29,
+    4,
+    36,
+    5,
+    33
+   ],
+   "updated_at": "2026-11-30 12:01:31"
+  },
+  {
+   "created_at": "2026-11-30 12:01:31",
+   "criticality": 0.335,
+   "depth": 3,
+   "entry_point_id": 70,
+   "file_count": 2,
+   "id": 2,
+   "name": "m",
+   "node_count": 8,
+   "path": [
+    70,
+    10,
+    81,
+    31,
+    71,
+    3,
+    63,
+    45
+   ],
+   "updated_at": "2026-11-30 12:01:31"
+  },
+  {
+   "created_at": "2026-11-30 12:01:31",
+   "criticality": 0.275,
+   "depth": 1,
+   "entry_point_id": 51,
+   "file_count": 2,
+   "id": 3,
+   "name": "typed_receiver",
+   "node_count": 2,
+   "path": [
+    51,
+    46
+   ],
+   "updated_at": "2026-11-30 12:01:31"
+  },
+  {
+   "created_at": "2026-11-30 12:01:31",
+   "criticality": 0.275,
+   "depth": 1,
+   "entry_point_id": 76,
+   "file_count": 2,
+   "id": 4,
+   "name": "wildcard_use",
+   "node_count": 2,
+   "path": [
+    76,
+    67
+   ],
+   "updated_at": "2026-11-30 12:01:31"
+  },
+  {
+   "created_at": "2026-11-30 12:01:31",
+   "criticality": 0.235,
+   "depth": 1,
+   "entry_point_id": 88,
+   "file_count": 2,
+   "id": 5,
+   "name": "super_above_root",
+   "node_count": 2,
+   "path": [
+    88,
+    49
+   ],
+   "updated_at": "2026-11-30 12:01:31"
+  },
+  {
+   "created_at": "2026-11-30 12:01:31",
+   "criticality": 0.165,
+   "depth": 1,
+   "entry_point_id": 60,
+   "file_count": 1,
+   "id": 6,
+   "name": "aio",
+   "node_count": 2,
+   "path": [
+    60,
+    9
+   ],
+   "updated_at": "2026-11-30 12:01:31"
+  },
+  {
+   "created_at": "2026-11-30 12:01:31",
+   "criticality": 0.16,
+   "depth": 1,
+   "entry_point_id": 24,
+   "file_count": 1,
+   "id": 7,
+   "name": "run",
+   "node_count": 2,
+   "path": [
+    24,
+    22
+   ],
+   "updated_at": "2026-11-30 12:01:31"
+  },
+  {
+   "created_at": "2026-11-30 12:01:31",
+   "criticality": 0.16,
+   "depth": 1,
+   "entry_point_id": 79,
+   "file_count": 2,
+   "id": 8,
+   "name": "go",
+   "node_count": 2,
+   "path": [
+    79,
+    55
+   ],
+   "updated_at": "2026-11-30 12:01:31"
+  },
+  {
+   "created_at": "2026-11-30 12:01:31",
+   "criticality": 0.16,
+   "depth": 1,
+   "entry_point_id": 8,
+   "file_count": 1,
+   "id": 9,
+   "name": "guarded",
+   "node_count": 2,
+   "path": [
+    8,
+    27
+   ],
+   "updated_at": "2026-11-30 12:01:31"
+  },
+  {
+   "created_at": "2026-11-30 12:01:31",
+   "criticality": 0.16,
+   "depth": 1,
+   "entry_point_id": 87,
+   "file_count": 1,
+   "id": 10,
+   "name": "save",
+   "node_count": 2,
+   "path": [
+    87,
+    2
+   ],
+   "updated_at": "2026-11-30 12:01:31"
+  },
+  {
+   "created_at": "2026-11-30 12:01:31",
+   "criticality": 0.1325,
+   "depth": 2,
+   "entry_point_id": 43,
+   "file_count": 1,
+   "id": 11,
+   "name": "outer",
+   "node_count": 4,
+   "path": [
+    43,
+    27,
+    13,
+    9
+   ],
+   "updated_at": "2026-11-30 12:01:31"
+  },
+  {
+   "created_at": "2026-11-30 12:01:31",
+   "criticality": 0.085,
+   "depth": 1,
+   "entry_point_id": 7,
+   "file_count": 1,
+   "id": 12,
+   "name": "other",
+   "node_count": 2,
+   "path": [
+    7,
+    55
+   ],
+   "updated_at": "2026-11-30 12:01:31"
+  }
+ ],
+ "mode": "file",
+ "nodes": [
+  {
+   "community_id": null,
+   "file_path": "/tmp/cgviz.SVKXpt/python/app/__init__.py",
+   "kind": "File",
+   "language": "python",
+   "line_end": null,
+   "line_start": null,
+   "name": "app/__init__.py",
+   "qualified_name": "/tmp/cgviz.SVKXpt/python/app/__init__.py",
+   "symbol_count": 0
+  },
+  {
+   "community_id": 5,
+   "file_path": "/tmp/cgviz.SVKXpt/python/app/core.py",
+   "kind": "File",
+   "language": "python",
+   "line_end": null,
+   "line_start": null,
+   "name": "app/core.py",
+   "qualified_name": "/tmp/cgviz.SVKXpt/python/app/core.py",
+   "symbol_count": 22
+  },
+  {
+   "community_id": 6,
+   "file_path": "/tmp/cgviz.SVKXpt/python/app/models.py",
+   "kind": "File",
+   "language": "python",
+   "line_end": null,
+   "line_start": null,
+   "name": "app/models.py",
+   "qualified_name": "/tmp/cgviz.SVKXpt/python/app/models.py",
+   "symbol_count": 3
+  },
+  {
+   "community_id": 3,
+   "file_path": "/tmp/cgviz.SVKXpt/python/app/util.py",
+   "kind": "File",
+   "language": "python",
+   "line_end": null,
+   "line_start": null,
+   "name": "app/util.py",
+   "qualified_name": "/tmp/cgviz.SVKXpt/python/app/util.py",
+   "symbol_count": 4
+  },
+  {
+   "community_id": null,
+   "file_path": "/tmp/cgviz.SVKXpt/python/pkg/__init__.py",
+   "kind": "File",
+   "language": "python",
+   "line_end": null,
+   "line_start": null,
+   "name": "pkg/__init__.py",
+   "qualified_name": "/tmp/cgviz.SVKXpt/python/pkg/__init__.py",
+   "symbol_count": 0
+  },
+  {
+   "community_id": 8,
+   "file_path": "/tmp/cgviz.SVKXpt/python/pkg/a.py",
+   "kind": "File",
+   "language": "python",
+   "line_end": null,
+   "line_start": null,
+   "name": "pkg/a.py",
+   "qualified_name": "/tmp/cgviz.SVKXpt/python/pkg/a.py",
+   "symbol_count": 6
+  },
+  {
+   "community_id": 8,
+   "file_path": "/tmp/cgviz.SVKXpt/python/pkg/b.py",
+   "kind": "File",
+   "language": "python",
+   "line_end": null,
+   "line_start": null,
+   "name": "pkg/b.py",
+   "qualified_name": "/tmp/cgviz.SVKXpt/python/pkg/b.py",
+   "symbol_count": 3
+  },
+  {
+   "community_id": 2,
+   "file_path": "/tmp/cgviz.SVKXpt/python/tests/test_core.py",
+   "kind": "File",
+   "language": "python",
+   "line_end": null,
+   "line_start": null,
+   "name": "tests/test_core.py",
+   "qualified_name": "/tmp/cgviz.SVKXpt/python/tests/test_core.py",
+   "symbol_count": 9
+  },
+  {
+   "community_id": 9,
+   "file_path": "/tmp/cgviz.SVKXpt/rust-imports/app/src/Glob.rs",
+   "kind": "File",
+   "language": "rust",
+   "line_end": null,
+   "line_start": null,
+   "name": "src/Glob.rs",
+   "qualified_name": "/tmp/cgviz.SVKXpt/rust-imports/app/src/Glob.rs",
+   "symbol_count": 1
+  },
+  {
+   "community_id": 10,
+   "file_path": "/tmp/cgviz.SVKXpt/rust-imports/app/src/config.rs",
+   "kind": "File",
+   "language": "rust",
+   "line_end": null,
+   "line_start": null,
+   "name": "src/config.rs",
+   "qualified_name": "/tmp/cgviz.SVKXpt/rust-imports/app/src/config.rs",
+   "symbol_count": 3
+  },
+  {
+   "community_id": 9,
+   "file_path": "/tmp/cgviz.SVKXpt/rust-imports/app/src/glob.rs",
+   "kind": "File",
+   "language": "rust",
+   "line_end": null,
+   "line_start": null,
+   "name": "src/glob.rs",
+   "qualified_name": "/tmp/cgviz.SVKXpt/rust-imports/app/src/glob.rs",
+   "symbol_count": 1
+  },
+  {
+   "community_id": 10,
+   "file_path": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+   "kind": "File",
+   "language": "rust",
+   "line_end": null,
+   "line_start": null,
+   "name": "src/main.rs",
+   "qualified_name": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+   "symbol_count": 7
+  },
+  {
+   "community_id": 11,
+   "file_path": "/tmp/cgviz.SVKXpt/rust-imports/app/src/repo.rs",
+   "kind": "File",
+   "language": "rust",
+   "line_end": null,
+   "line_start": null,
+   "name": "src/repo.rs",
+   "qualified_name": "/tmp/cgviz.SVKXpt/rust-imports/app/src/repo.rs",
+   "symbol_count": 3
+  },
+  {
+   "community_id": 12,
+   "file_path": "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/alt.rs",
+   "kind": "File",
+   "language": "rust",
+   "line_end": null,
+   "line_start": null,
+   "name": "store/alt.rs",
+   "qualified_name": "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/alt.rs",
+   "symbol_count": 1
+  },
+  {
+   "community_id": 9,
+   "file_path": "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/disk.rs",
+   "kind": "File",
+   "language": "rust",
+   "line_end": null,
+   "line_start": null,
+   "name": "store/disk.rs",
+   "qualified_name": "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/disk.rs",
+   "symbol_count": 4
+  },
+  {
+   "community_id": 9,
+   "file_path": "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/mod.rs",
+   "kind": "File",
+   "language": "rust",
+   "line_end": null,
+   "line_start": null,
+   "name": "store/mod.rs",
+   "qualified_name": "/tmp/cgviz.SVKXpt/rust-imports/app/src/store/mod.rs",
+   "symbol_count": 2
+  },
+  {
+   "community_id": null,
+   "file_path": "/tmp/cgviz.SVKXpt/rust-imports/util-lib/src/lib.rs",
+   "kind": "File",
+   "language": "rust",
+   "line_end": null,
+   "line_start": null,
+   "name": "src/lib.rs",
+   "qualified_name": "/tmp/cgviz.SVKXpt/rust-imports/util-lib/src/lib.rs",
+   "symbol_count": 0
+  },
+  {
+   "community_id": 9,
+   "file_path": "/tmp/cgviz.SVKXpt/rust-imports/util-lib/src/text.rs",
+   "kind": "File",
+   "language": "rust",
+   "line_end": null,
+   "line_start": null,
+   "name": "src/text.rs",
+   "qualified_name": "/tmp/cgviz.SVKXpt/rust-imports/util-lib/src/text.rs",
+   "symbol_count": 1
+  }
+ ],
+ "stats": {
+  "edges_by_kind": {
+   "CALLS": 80,
+   "CONTAINS": 70,
+   "IMPLEMENTS": 2,
+   "IMPORTS_FROM": 35,
+   "INHERITS": 4,
+   "TESTED_BY": 7
+  },
+  "files_count": 18,
+  "languages": [
+   "python",
+   "rust"
+  ],
+  "last_updated": "2026-11-30T09:01:31",
+  "nodes_by_kind": {
+   "Class": 14,
+   "File": 18,
+   "Function": 52,
+   "Test": 4
+  },
+  "total_edges": 198,
+  "total_nodes": 88
+ }
+}
