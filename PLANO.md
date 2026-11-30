@@ -44,11 +44,11 @@ Sobras conhecidas (config/embedding e `graph_vector.rs` removidos na Fase 1, Tas
 - **OpenSSL**: resolvido na Fase 1 (Task 7). O workspace não depende mais de `openssl-sys`
   nem `native-tls`; o binário release não linka `libssl`, então `LD_LIBRARY_PATH` não é mais
   necessário.
-- **Watchers no WSL**: 2 testes de `codegraph-core::watch` falham também no código original
-  (`test_watcher_detects_create_modify_delete_with_debounce`, `test_watcher_delete_event`).
-  3 testes de watcher de `codegraph-parser` travam (`test_file_change_detection`,
-  `test_file_monitoring_only`, `test_integration_test_suite`). Rodar a suíte com
-  `--skip` nesses testes até investigar (provável limitação de inotify em WSL).
+- ✅ **Watchers** (2026-11-30): não era limitação do WSL. Os 2 testes de `codegraph-core::watch`
+  e os 3 de `codegraph-parser` (feature `watcher-experimental`, usada pelo daemon de
+  `start --watch`) travavam num deadlock do `DashMap`: um `Ref` de `get` ainda vivo (no
+  `match` ou numa variável) enquanto o mesmo shard recebia `insert`. Os dois pontos clonam o
+  valor e soltam o guard antes de mutar; a suíte não precisa mais de `--skip`.
 - **Clippy estrito** (`-D warnings`) falha em diagnósticos que já existiam em `codegraph-core`.
 
 ---

@@ -542,7 +542,9 @@ impl IntelligentFileWatcher {
         // Read current file state if exists
         let exists = path.exists();
         let lang = detect_language(path);
-        // Try multiple key forms to locate previous state
+        // Try multiple key forms to locate previous state. Clone it and release the
+        // DashMap read guard before any insert/remove: holding a guard while mutating
+        // the same shard deadlocks the watcher loop.
         let mut prev = self.files.get(path);
         if prev.is_none() {
             let np = normalize_path(path);
@@ -553,6 +555,8 @@ impl IntelligentFileWatcher {
                 prev = self.files.get(&cp);
             }
         }
+        let prev_state = prev.as_deref().cloned();
+        drop(prev);
 
         // Handle deletions
         if matches!(
@@ -598,7 +602,7 @@ impl IntelligentFileWatcher {
         };
 
         // Decide if semantic change occurred
-        let semantic_changed = match prev.as_ref() {
+        let semantic_changed = match prev_state.as_ref() {
             Some(prev_state) => prev_state.code_hash != code_hash,
             None => true,
         };
@@ -606,7 +610,7 @@ impl IntelligentFileWatcher {
         // Compute and record symbol-level changes for incremental parsing hints
         // Prefer prev FileState when available; fall back to snapshots to avoid key mismatches
         let mut prev_symbols: Option<HashMap<String, String>> =
-            prev.as_deref().map(|ps| ps.symbols_hash.clone());
+            prev_state.as_ref().map(|ps| ps.symbols_hash.clone());
         if prev_symbols.is_none() {
             for k in [
                 path.to_path_buf(),
@@ -640,7 +644,7 @@ impl IntelligentFileWatcher {
         }
 
         // Update reverse deps mappings based on new imports
-        self.update_reverse_deps(path, &prev.as_deref().map(|x| &x.imports), &imports);
+        self.update_reverse_deps(path, &prev_state.as_ref().map(|x| &x.imports), &imports);
 
         // Store new state under multiple key variants
         let mut keys = Vec::new();
@@ -655,7 +659,7 @@ impl IntelligentFileWatcher {
 
         // Only emit change if semantic_changed, else skip (format/comments only)
         if semantic_changed {
-            let event = if prev.is_none() {
+            let event = if prev_state.is_none() {
                 // Treat first-time observation as Created regardless of platform-specific kind
                 ChangeEvent::Created(path.to_string_lossy().to_string())
             } else {

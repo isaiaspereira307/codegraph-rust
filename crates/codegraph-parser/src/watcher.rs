@@ -388,9 +388,12 @@ impl FileSystemWatcher {
                             if let Ok(new_metadata) =
                                 Self::create_file_metadata_static(&path, language_registry).await
                             {
-                                match file_registry.get(&file_id) {
+                                // Clone out of the DashMap before matching: a `Ref` in the
+                                // scrutinee lives until the end of the `match`, and the
+                                // `insert` below on the same shard would deadlock.
+                                let previous = file_registry.get(&file_id).map(|r| r.clone());
+                                match previous {
                                     Some(old_metadata) => {
-                                        let old_metadata = old_metadata.value().clone();
                                         if old_metadata.content_hash != new_metadata.content_hash {
                                             file_registry
                                                 .insert(file_id.clone(), new_metadata.clone());
