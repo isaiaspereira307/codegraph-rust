@@ -476,7 +476,21 @@ Fica para depois (vários itens foram fechados na P1; ver a seção P1):
 - `refactor` / `apply_refactor` (rename com preview; `refactor.py`).
 - Multi-repo: `register`, `unregister`, `repos`, `list_repos`, `cross_repo_search`.
 - Wiki: `generate_wiki`, `get_wiki_page`, `get_docs_section` (sem LLM por padrão).
-- Visualização HTML (reaproveitar `code_review_graph/assets`), `export`.
+- ✅ Visualização HTML e exports (plano `docs/superpowers/plans/2026-11-30-fase5-visualizacao.md`,
+  7 tasks, commits `b9a23dc`..`docs: close Fase 5 visualization`; ledger
+  `.superpowers/sdd/2026-11-30-fase5-visualizacao/progress.md`): `codegraph visualize`, port do
+  `code-review-graph visualize` v2.4.0. Modos `auto|full|community|file`, vizinhança por
+  `--seed-symbol`/`--seed-file`/`--seed-changed`/`--seed-flow`/`--path-from --path-to` com
+  `--depth`/`--render-depth`/`--max-nodes`, `--sidecar`, `--serve` (só `127.0.0.1:8765`, só os
+  arquivos gerados) e `--format json|graphml|cypher|obsidian`. Templates e D3 copiados verbatim
+  (avisos MIT/ISC em `assets/visualize/`). Só CLI, como no CRG. Paridade
+  (`docs/parity/visualize.md`): goldens do próprio CRG sobre a mesma fixture (graphml, cypher e
+  obsidian byte a byte) e, sobre o mesmo `graph.db`, 0 diferenças no `graphData` nos 4 casos
+  (`full`, `community`, `file`, seed) neste repo (4490 nós) e no do CRG (12556 nós). Release:
+  `--mode full` 0,34 s contra 0,81 s do CRG neste repo. Fica para depois: leitura dirigida da
+  vizinhança (hoje monta o payload completo e extrai: ≈ 0,3 s e 110 MiB aqui, contra 0,23 s e
+  46 MiB do CRG), `--format svg`, `--data-dir` como local do banco, `--seed-changed` com arquivos
+  não rastreados e as divergências menores listadas em `docs/parity/visualize.md`.
 - ✅ Instalação para Claude Code e Codex, por projeto (plano
   `docs/superpowers/plans/2026-11-24-install-doctor-readme.md`): `init` instala hooks,
   instruções e as skills de revisão (`.claude/skills/`), `init --mcp` registra o MCP (`.mcp.json`,
@@ -565,8 +579,8 @@ Em ordem; cada item ganha plano próprio em `docs/superpowers/plans/`:
    `nix` para `[target.'cfg(unix)'.dependencies]` com guardas `cfg(unix)` em `process.rs` e
    `codegraph.rs`).
 
-Adiado ("por ora não"): demais itens da Fase 5 (refactor, multi-repo, wiki, visualização,
-plataformas extras, embeddings). As linguagens restantes e a paridade de risco entraram na P1.
+Adiado ("por ora não"): demais itens da Fase 5 (refactor, multi-repo, wiki,
+plataformas extras, embeddings; a visualização saiu em 2026-11-30). As linguagens restantes e a paridade de risco entraram na P1.
 
 ## P1 — Paridade e qualidade ✅ (2026-11-25 a 2026-11-27)
 

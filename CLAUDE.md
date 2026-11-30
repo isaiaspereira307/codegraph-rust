@@ -62,6 +62,7 @@ codegraph uninstall .                    # remove hooks, instruction blocks, ski
 codegraph index /path/to/project -r -l rust,typescript --index-tier fast|balanced|full
 codegraph build . [--skip-flows|--skip-postprocess]   # full rebuild (update: changed files only)
 codegraph start stdio --watch           # MCP server over stdio, with re-index-on-change daemon
+codegraph visualize . [--serve] [--seed-symbol X]   # graph.html in .code-review-graph/ (--format json|graphml|cypher|obsidian)
 ```
 
 Storage is one SQLite file per repository at `<project>/.code-review-graph/graph.db` (`SqliteGraphStore` in `crates/codegraph-graph/src/sqlite_store/`), the same path and v15 schema code-review-graph (Python) uses, so either tool can read the other's index. WAL mode: many readers, one writer. Writers take an exclusive `flock` on `.code-review-graph/write.lock` (shared with code-review-graph), so `codegraph start` can keep serving while `codegraph index` runs. Rust-only state lives in `cg_*` tables; kind mappings and losses are in `docs/architecture/storage-sqlite.md`.

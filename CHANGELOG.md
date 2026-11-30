@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added - Graph visualization (Fase 5)
+
+- `codegraph visualize [PATH]`: port of code-review-graph's `visualize`. Writes a self-contained
+  `graph.html` (D3 v7 written next to it, CDN fallback with SRI) to `.code-review-graph/` or
+  `--data-dir`. Modes `auto|full|community|file` (auto aggregates above 3000 nodes or 9000 edges);
+  neighbourhood views with `--seed-symbol`, `--seed-file`, `--seed-changed[-base]`, `--seed-flow`,
+  `--path-from/--path-to`, `--depth`, `--render-depth`, `--max-nodes`; `--sidecar` for
+  `graph.data.js`; `--serve` on `127.0.0.1:8765` (serves only the generated files and checks
+  `Host`). `--format json|graphml|cypher|obsidian` match code-review-graph's exports (graphml,
+  cypher and obsidian byte for byte, json as parsed values); `svg` is refused (exit 2). CLI only,
+  as in code-review-graph.
+- The page templates and `d3.v7.min.js` are copied verbatim from code-review-graph (MIT) and D3
+  (ISC); notices in `crates/codegraph-mcp-server/assets/visualize/`.
+- Parity: goldens from code-review-graph's own functions (`scripts/parity/visualize/crg_golden.py`)
+  and a real-repository comparison (`scripts/parity/visualize/compare_visualize.py`); results and
+  known divergences in `docs/parity/visualize.md`.
+
 ### Changed - Parity and quality (P1)
 
 - Parser parity with code-review-graph: Python typed receivers, package re-exports and
