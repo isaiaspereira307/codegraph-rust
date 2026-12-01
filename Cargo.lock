@@ -711,6 +711,7 @@ dependencies = [
  "dirs 7.0.0",
  "lru",
  "parking_lot",
+ "rusqlite",
  "serde",
  "serde_json",
  "tempfile",
