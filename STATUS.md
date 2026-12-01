@@ -31,8 +31,8 @@ cargo test --workspace
 
 | Item | Critério de aceite | Evidência | Decisão |
 |---|---|---|---|
-| `refactor` (`dead_code`, `suggest`) | goldens do CRG sobre o mesmo `graph.db`: mesma lista, ordem e campos | plano 1 `docs/superpowers/plans/2026-12-01-fase5-refactor-1-dead-code.md`; nenhum módulo `src/refactor/` existe | 🔄 implementando (item 3 do pedido) |
-| `refactor` (`rename`) + `apply_refactor` | mesmo formato do CRG; preview em `refactors.db` com TTL 600 s; recusa symlink fora da raiz | spec `docs/superpowers/specs/2026-12-01-fase5-refactor-design.md`; plano 2 ainda não escrito | 🔄 escrever plano 2 e implementar |
+| `refactor` (`dead_code`, `suggest`) | goldens do CRG sobre o mesmo `graph.db`: mesma lista, ordem e campos | plano 1 concluído: commits `aa87a0a`/`3c9c830`/`5956e43`, `ac02a41`; 33 testes em `refactor_dead_code_test.rs`, 3 em `refactor_suggest_test.rs` | ✅ feito (2026-12-01) |
+| `refactor` (`rename`) + `apply_refactor` | mesmo formato do CRG; preview em `refactors.db` com TTL 600 s; recusa symlink fora da raiz | spec `docs/superpowers/specs/2026-12-01-fase5-refactor-design.md`; plano 2 em `docs/superpowers/plans/2026-12-01-fase5-refactor-2-rename-apply.md`; store pendente em `refactor/pending.rs` (`7318e2b`, 4 testes) | 🔄 implementando |
 | Inventário MCP | 28 de 30 ferramentas com equivalente; 2 ausentes removidas por desenho | `docs/parity/mcp-inventory.md`: 26/30 hoje | 🔄 atualizar após `refactor`/`apply_refactor` |
 | Multi-repo por chamada | `serve --multi-repo` e `repo_root` por chamada abrindo o store pedido | `docs/parity/mcp-inventory.md` | ⏳ fazer depois do release |
 | `set_data_dir`/`--data-dir` no `register` | registro aponta para diretório de dados escolhido | plano Fase 5 multi-repo | ⏳ |
