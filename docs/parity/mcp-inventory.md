@@ -13,7 +13,7 @@ git -C ../code-review-graph show bbdda4b:code_review_graph/main.py \
 codegraph tool list   # 32 ferramentas do executor; build_or_update_graph só no MCP
 ```
 
-## Com equivalente (26 de 30)
+## Com equivalente (28 de 30)
 
 | CRG | Rust | Nota |
 |---|---|---|
@@ -43,13 +43,13 @@ codegraph tool list   # 32 ferramentas do executor; build_or_update_graph só no
 | `generate_wiki_tool` | `generate_wiki` | escreve `.code-review-graph/wiki`; sem cache |
 | `get_wiki_page_tool` | `get_wiki_page` | lê a mesma pasta; sem cache; paridade em `docs/parity/wiki.md` |
 | `get_docs_section_tool` | `get_docs_section` | referência embutida reescrita para o `codegraph`, sem a seção `embeddings`; sem cache |
+| `refactor_tool` | `refactor` | modos `dead_code`/`suggest`/`rename`; paridade em `docs/parity/refactor.md` |
+| `apply_refactor_tool` | `apply_refactor` | dry-run, TTL de 600 s, cortes de `max_diff_files`; paridade em `docs/parity/refactor.md` |
 
-## Ausentes (4 de 30)
+## Ausentes (2 de 30)
 
 | CRG | Motivo | Onde fica |
 |---|---|---|
-| `refactor_tool` | refactor/rename com preview não portado | Fase 5 (adiado) |
-| `apply_refactor_tool` | idem | Fase 5 (adiado) |
 | `embed_graph_tool` | embeddings removidos por desenho (Fase 0) | fora do escopo (decidido 2026-12-01) |
 | `run_postprocess_tool` | o pós-processo roda no `finalize` de todo `build`/`update`; níveis por `--skip-flows`/`--skip-postprocess` ou `CODEGRAPH_POSTPROCESS` | sem plano: `build_or_update_graph` cobre |
 

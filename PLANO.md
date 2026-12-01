@@ -477,14 +477,15 @@ Fica para depois (vários itens foram fechados na P1; ver a seção P1):
 
 ## Fase 5 — Produto e extras
 
-- `refactor` / `apply_refactor` (rename com preview; `refactor.py`): em execução
-  (2026-12-01). `dead_code` e `suggest` entregues com goldens do CRG
-  (`docs/superpowers/plans/2026-12-01-fase5-refactor-1-dead-code.md`); `rename` +
-  `apply_refactor` seguem o plano 2
-  (`docs/superpowers/plans/2026-12-01-fase5-refactor-2-rename-apply.md`) e a spec
-  (`docs/superpowers/specs/2026-12-01-fase5-refactor-design.md`): preview pendente em
-  `.code-review-graph/refactors.db` (TTL 600 s), sem tocar no `write.lock` nem no
-  `data_version` do `graph.db`.
+- ✅ `refactor` / `apply_refactor` (2026-12-01, planos
+  `docs/superpowers/plans/2026-12-01-fase5-refactor-1-dead-code.md` e
+  `2026-12-01-fase5-refactor-2-rename-apply.md`, spec
+  `docs/superpowers/specs/2026-12-01-fase5-refactor-design.md`): `dead_code`, `suggest`,
+  `rename` (preview com sites por AST via tree-sitter) e `apply_refactor` (dry-run, TTL de
+  600 s em `refactors.db`, cortes de `max_diff_files`). Paridade
+  (`docs/parity/refactor.md`): goldens do CRG no corpus de rename byte a byte (8 alvos +
+  dry-run, diffs unificados idênticos) e, no `graph.db` real deste repo, dead_code 738=738,
+  suggest 775=775 e renames idênticos. Inventário MCP: 28 de 30 com equivalente.
 - ✅ Multi-repo (plano `docs/superpowers/plans/2026-12-01-fase5-multi-repo.md`, commits
   `2f70f86..1067480`): registro `$CRG_HOME/registry.json` (senão `~/.code-review-graph/registry.json`,
   compartilhado com o CRG), comandos `register`/`unregister`/`repos` e ferramentas `list_repos` e
@@ -606,7 +607,7 @@ Em ordem; cada item ganha plano próprio em `docs/superpowers/plans/`:
    (decidir se vira 5º alvo).
 
 Adiado ("por ora não"): demais itens da Fase 5 (plataformas extras de instalação; a
-visualização saiu em 2026-11-30 e o `refactor` entrou em execução em 2026-12-01, ver Fase 5).
+visualização saiu em 2026-11-30 e o `refactor`/`apply_refactor` em 2026-12-01, ver Fase 5).
 As linguagens restantes e a paridade de risco entraram na P1.
 
 ## P1 — Paridade e qualidade ✅ (2026-11-25 a 2026-11-27)
@@ -664,5 +665,5 @@ empate difere da do CRG; `python_module_files` sem normalizar `.`.
 5. ~~Fase 3 → **MVP**: binário instalável que substitui o CRG no fluxo de revisão do Claude Code~~ ✅.
 6. ~~Fase 4 (análise de grafo)~~ ✅; Fase 5 conforme o uso real pedir.
 7. ~~Distribuição (release, Homebrew, Action)~~ ✅ entregue; resta o primeiro release.
-8. ~~P1 (paridade e qualidade)~~ ✅. Próximo: P0 (primeiro release, tap, Windows) e o
-   `refactor`/`apply_refactor` da Fase 5, em execução (ver `STATUS.md`).
+8. ~~P1 (paridade e qualidade)~~ ✅. Próximo: P0 (primeiro release, tap; Windows compila) — o
+   `refactor`/`apply_refactor` da Fase 5 fechou (ver `STATUS.md`).
