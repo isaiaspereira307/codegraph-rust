@@ -8,6 +8,7 @@ license.workspace = true
 description = "Graph data structures and operations for CodeGraph"
 
 [dependencies]
+fastrand = "2.5.0"
 codegraph-core = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
