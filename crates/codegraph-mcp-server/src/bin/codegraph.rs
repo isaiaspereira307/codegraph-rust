@@ -216,6 +216,9 @@ enum Commands {
     #[command(about = "Generate a markdown wiki from the community structure")]
     Wiki(codegraph_mcp_server::wiki_cli::WikiArgs),
 
+    #[command(about = "Refactoring analysis (dead_code, suggest, rename)")]
+    Refactor(codegraph_mcp_server::refactor_cli::RefactorArgs),
+
     #[command(about = "List transitive dependents of nodes or files")]
     Impact {
         #[arg(long, value_delimiter = ',', help = "Node ids, comma separated")]
@@ -741,6 +744,9 @@ fn main() -> Result<()> {
         // Reads the graph file directly; needs no provider configuration.
         std::process::exit(codegraph_mcp_server::wiki_cli::run(args));
     }
+    if let Commands::Refactor(ref args) = cli.command {
+        std::process::exit(codegraph_mcp_server::refactor_cli::run(args));
+    }
     if let Some(action) = quick_tool_call(&cli.command) {
         // SAFETY: No async runtime or application threads have been started yet.
         return unsafe { tool_cli::run(&action, cli.verbose, cli.config.as_deref()) };
@@ -892,6 +898,7 @@ async fn run_cli(cli: Cli) -> Result<()> {
         | Commands::PrReport { .. }
         | Commands::Visualize(_)
         | Commands::Wiki(_)
+        | Commands::Refactor(_)
         | Commands::GraphStatus { .. }
         | Commands::Impact { .. }
         | Commands::Query { .. }

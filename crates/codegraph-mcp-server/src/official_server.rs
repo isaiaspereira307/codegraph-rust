@@ -369,6 +369,33 @@ pub struct GetDocsSectionRequest {
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
+pub struct RefactorRequest {
+    /// Refactoring mode: dead_code, suggest, or rename
+    pub mode: String,
+    /// Symbol to rename (rename mode)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub old_name: Option<String>,
+    /// New symbol name (rename mode)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub new_name: Option<String>,
+    /// dead_code kind filter: Function or Class
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// dead_code file-path substring filter
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_pattern: Option<String>,
+    /// Accepted only when it resolves to the served project root
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repo_root: Option<String>,
+    /// Max items returned (default 50, capped at 150)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_results: Option<i64>,
+    /// standard (default) or minimal
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail_level: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
 pub struct CrossRepoSearchRequest {
     /// Search string to match against node names
     pub query: String,
@@ -614,6 +641,16 @@ impl CodeGraphMCPServer {
         params: Parameters<GetDocsSectionRequest>,
     ) -> Result<CallToolResult, McpError> {
         self.call_tool("get_docs_section", &params.0).await
+    }
+
+    #[tool(
+        description = "Refactoring analysis. mode=dead_code finds unreferenced Function/Class symbols (optionally filtered by kind/file_pattern). mode=suggest produces remove/move suggestions from dead code and communities. mode=rename is reserved (not available in this build)."
+    )]
+    async fn refactor(
+        &self,
+        params: Parameters<RefactorRequest>,
+    ) -> Result<CallToolResult, McpError> {
+        self.call_tool("refactor", &params.0).await
     }
 
     #[tool(

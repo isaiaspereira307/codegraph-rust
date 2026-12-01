@@ -91,6 +91,7 @@ impl GraphToolSchemas {
             Self::generate_wiki(),
             Self::get_wiki_page(),
             Self::get_docs_section(),
+            Self::refactor(),
         ]
     }
 
@@ -836,6 +837,34 @@ impl GraphToolSchemas {
         }
     }
 
+    /// Schema for refactor (dead_code/suggest/rename parity with code-review-graph)
+    pub fn refactor() -> ToolSchema {
+        ToolSchema {
+            name: "refactor".to_string(),
+            description: "Refactoring analysis: dead_code finds unreferenced Function/Class symbols; \
+                suggest produces remove/move suggestions from communities. rename is not available yet."
+                .to_string(),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "mode": {
+                        "type": "string",
+                        "enum": ["dead_code", "suggest", "rename"],
+                        "description": "Refactoring mode"
+                    },
+                    "old_name": { "type": "string", "description": "Symbol to rename (rename mode)" },
+                    "new_name": { "type": "string", "description": "New name (rename mode)" },
+                    "kind": { "type": "string", "enum": ["Function", "Class"], "description": "dead_code kind filter" },
+                    "file_pattern": { "type": "string", "description": "dead_code file-path substring filter" },
+                    "repo_root": { "type": "string", "description": "Accepted only when it resolves to the served project root" },
+                    "max_results": { "type": "integer", "minimum": 1, "default": 50, "description": "Max items returned (capped at 150)" },
+                    "detail_level": { "type": "string", "enum": ["standard", "minimal"], "default": "standard" }
+                },
+                "required": ["mode"]
+            }),
+        }
+    }
+
     /// Schema for list_repos (multi-repo registry)
     pub fn list_repos() -> ToolSchema {
         ToolSchema {
@@ -977,7 +1006,7 @@ mod tests {
     #[test]
     fn test_all_schemas_valid() {
         let schemas = GraphToolSchemas::all();
-        assert_eq!(schemas.len(), 32, "Should have exactly 32 tool schemas");
+        assert_eq!(schemas.len(), 33, "Should have exactly 33 tool schemas");
 
         for schema in schemas {
             assert!(!schema.name.is_empty(), "Schema name should not be empty");
@@ -1005,7 +1034,8 @@ mod tests {
     #[test]
     fn test_tool_names() {
         let names = GraphToolSchemas::tool_names();
-        assert_eq!(names.len(), 32);
+        assert_eq!(names.len(), 33);
+        assert!(names.contains(&"refactor".to_string()));
         for flow_tool in [
             "list_flows",
             "get_flow",

@@ -426,6 +426,7 @@ impl GraphToolExecutor {
                 "generate_wiki" => self.execute_generate_wiki(parameters.clone()).await?,
                 "get_wiki_page" => self.execute_get_wiki_page(parameters.clone())?,
                 "get_docs_section" => self.execute_get_docs_section(parameters.clone())?,
+                "refactor" => self.execute_refactor(parameters.clone()).await?,
                 "list_repos" => self.execute_list_repos().await?,
                 "cross_repo_search" => self.execute_cross_repo_search(parameters.clone()).await?,
                 "get_suggested_questions" => self.execute_get_suggested_questions().await?,
@@ -1575,6 +1576,163 @@ impl GraphToolExecutor {
         }))
     }
 
+    /// Execute refactor (dead_code/suggest/rename parity with code-review-graph)
+    async fn execute_refactor(&self, params: JsonValue) -> Result<JsonValue> {
+        let mode = params["mode"].as_str().unwrap_or("rename");
+        let old_name = params.get("old_name").and_then(|v| v.as_str());
+        let new_name = params.get("new_name").and_then(|v| v.as_str());
+        let kind = params.get("kind").and_then(|v| v.as_str());
+        let file_pattern = params.get("file_pattern").and_then(|v| v.as_str());
+        let detail_level = params
+            .get("detail_level")
+            .and_then(|v| v.as_str())
+            .unwrap_or("standard");
+        let max_results_raw = params.get("max_results").cloned();
+        let max_results = match max_results_raw {
+            None => 50i64,
+            Some(v) => {
+                if let Some(i) = v.as_i64() {
+                    i
+                } else if let Some(u) = v.as_u64() {
+                    u as i64
+                } else {
+                    return Err(McpError::Protocol(
+                        "max_results must be a positive integer".to_string(),
+                    ));
+                }
+            }
+        };
+        if max_results < 1 {
+            return Err(McpError::Protocol(
+                "max_results must be a positive integer".to_string(),
+            ));
+        }
+        let repo_root_param = params.get("repo_root").and_then(|v| v.as_str());
+        let project_root = PathBuf::from(self.graph_query.project_id());
+        if let Some(rr) = repo_root_param {
+            let requested = std::path::Path::new(rr);
+            let req_can = requested
+                .canonicalize()
+                .unwrap_or_else(|_| requested.to_path_buf());
+            let proj_can = project_root
+                .canonicalize()
+                .unwrap_or_else(|_| project_root.clone());
+            if req_can != proj_can {
+                let result = json!({
+                    "status": "error",
+                    "error": format!(
+                        "repo_root '{}' is not the served project root '{}'; per-call repo_root is reserved for Fase 5 multi-repo support",
+                        rr, project_root.display()
+                    )
+                });
+                return Ok(json!({
+                    "tool": "refactor",
+                    "parameters": params,
+                    "result": result
+                }));
+            }
+        }
+
+        let valid_modes = ["dead_code", "rename", "suggest"];
+        if !valid_modes.contains(&mode) {
+            let result = json!({
+                "status": "error",
+                "error": format!("Invalid mode '{}'. Must be one of: dead_code, rename, suggest", mode)
+            });
+            return Ok(json!({"tool": "refactor", "parameters": params, "result": result}));
+        }
+
+        let capped = (max_results as usize).min(150);
+        let result = match mode {
+            "rename" => {
+                if old_name.is_none() || new_name.is_none() {
+                    json!({
+                        "status": "error",
+                        "error": "rename mode requires both old_name and new_name."
+                    })
+                } else {
+                    json!({
+                        "status": "error",
+                        "error": "rename mode is not available yet"
+                    })
+                }
+            }
+            "dead_code" => {
+                let dead = self
+                    .graph_query
+                    .find_dead_code(kind.map(str::to_string), file_pattern.map(str::to_string))
+                    .await
+                    .map_err(|e| McpError::Protocol(format!("refactor dead_code failed: {e:#}")))?;
+                let total = dead.len();
+                let mut items: Vec<JsonValue> = dead
+                    .into_iter()
+                    .take(capped)
+                    .map(|d| {
+                        if detail_level == "minimal" {
+                            json!({
+                                "name": d.name,
+                                "kind": d.kind,
+                                "relative_path": d.relative_path,
+                                "line": d.line,
+                            })
+                        } else {
+                            serde_json::to_value(d).unwrap_or(JsonValue::Null)
+                        }
+                    })
+                    .collect();
+                let _ = &mut items;
+                let shown = items.len();
+                let truncated = shown < total;
+                json!({
+                    "status": "ok",
+                    "summary": format!("Found {total} dead code symbol(s){}.", shown_of(shown, total)),
+                    "dead_code": items,
+                    "total": total,
+                    "truncated": truncated,
+                })
+            }
+            "suggest" => {
+                let suggestions = self
+                    .graph_query
+                    .suggest_refactorings()
+                    .await
+                    .map_err(|e| McpError::Protocol(format!("refactor suggest failed: {e:#}")))?;
+                let total = suggestions.len();
+                let items: Vec<JsonValue> = suggestions
+                    .into_iter()
+                    .take(capped)
+                    .map(|s| {
+                        if detail_level == "minimal" {
+                            json!({
+                                "type": s.kind,
+                                "description": s.description,
+                                "symbols": s.symbols,
+                            })
+                        } else {
+                            serde_json::to_value(s).unwrap_or(JsonValue::Null)
+                        }
+                    })
+                    .collect();
+                let shown = items.len();
+                let truncated = shown < total;
+                json!({
+                    "status": "ok",
+                    "summary": format!("Generated {total} refactoring suggestion(s){}.", shown_of(shown, total)),
+                    "suggestions": items,
+                    "total": total,
+                    "truncated": truncated,
+                })
+            }
+            _ => unreachable!(),
+        };
+
+        Ok(json!({
+            "tool": "refactor",
+            "parameters": params,
+            "result": result
+        }))
+    }
+
     /// Get all available tool schemas for registration
     pub fn get_tool_schemas() -> Vec<crate::ToolSchema> {
         GraphToolSchemas::all()
@@ -1672,13 +1830,14 @@ mod tests {
     #[test]
     fn test_tool_schemas_available() {
         let schemas = GraphToolExecutor::get_tool_schemas();
-        assert_eq!(schemas.len(), 32);
+        assert_eq!(schemas.len(), 33);
     }
 
     #[test]
     fn test_tool_names() {
         let names = GraphToolExecutor::get_tool_names();
-        assert_eq!(names.len(), 32);
+        assert_eq!(names.len(), 33);
+        assert!(names.contains(&"refactor".to_string()));
         assert!(names.contains(&"get_review_context".to_string()));
         assert!(names.contains(&"detect_changes".to_string()));
         assert!(names.contains(&"get_impact_radius".to_string()));

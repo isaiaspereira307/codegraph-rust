@@ -12,6 +12,7 @@ pub mod official_server;
 pub mod pr_report;
 pub mod project_init;
 pub mod prompts;
+pub mod refactor_cli;
 pub mod skills;
 pub mod tool_cli;
 pub mod uninstall;

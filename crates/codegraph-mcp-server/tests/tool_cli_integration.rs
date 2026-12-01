@@ -267,3 +267,19 @@ fn db_check_reports_the_sqlite_graph() {
     assert!(stdout.contains("schema 15"), "{stdout}");
     assert!(stdout.contains("2 nodes, 1 edges, 1 files"), "{stdout}");
 }
+
+#[test]
+fn refactor_dead_code_prints_result_json() {
+    let project = tempfile::tempdir().unwrap();
+    seed_graph(project.path());
+    let output = run(&["refactor", "dead_code"], None, project.path());
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let result: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(result["status"], "ok");
+    assert!(result["dead_code"].as_array().is_some());
+    assert!(result["total"].as_u64().is_some());
+}
