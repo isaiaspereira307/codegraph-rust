@@ -601,7 +601,9 @@ Em ordem; cada item ganha plano próprio em `docs/superpowers/plans/`:
    lacunas de teste porque o `detect_changes` real não retorna esses dados; o Windows não é
    suportado ainda (revisão final: não compila; precisa corrigir `mmap.rs` (`windows_sys`) e mover
    `nix` para `[target.'cfg(unix)'.dependencies]` com guardas `cfg(unix)` em `process.rs` e
-   `codegraph.rs`).
+   `codegraph.rs`). Feito em 2026-12-01 (commit `d3d583b`): workspace compila para
+   `x86_64-pc-windows-gnu` com 0 erros em `--all-targets`; o release continua sem alvo Windows
+   (decidir se vira 5º alvo).
 
 Adiado ("por ora não"): demais itens da Fase 5 (plataformas extras de instalação; a
 visualização saiu em 2026-11-30 e o `refactor` entrou em execução em 2026-12-01, ver Fase 5).
