@@ -703,10 +703,12 @@ dependencies = [
 name = "codegraph-mcp-tools"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "async-trait",
  "codegraph-core",
  "codegraph-graph",
  "codegraph-mcp-core",
+ "dirs 7.0.0",
  "lru",
  "parking_lot",
  "serde",

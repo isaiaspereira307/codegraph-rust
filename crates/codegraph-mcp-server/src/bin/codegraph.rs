@@ -88,6 +88,23 @@ enum Commands {
         json: bool,
     },
 
+    #[command(about = "Register a repository in the multi-repo registry")]
+    Register {
+        #[arg(help = "Path to the repository root")]
+        path: PathBuf,
+        #[arg(long, help = "Short alias for the repository")]
+        alias: Option<String>,
+    },
+
+    #[command(about = "Remove a repository from the multi-repo registry")]
+    Unregister {
+        #[arg(help = "Repository path or alias to remove")]
+        path_or_alias: String,
+    },
+
+    #[command(about = "List registered repositories")]
+    Repos,
+
     #[command(about = "Remove what `codegraph init` installed in a project")]
     Uninstall {
         #[arg(default_value = ".", help = "Project directory")]
@@ -610,6 +627,62 @@ fn main() -> Result<()> {
         }
         return Ok(());
     }
+    if let Commands::Register {
+        ref path,
+        ref alias,
+    } = cli.command
+    {
+        let mut registry = codegraph_mcp_tools::registry::Registry::load();
+        match registry.register(path, alias.as_deref(), None) {
+            Ok(entry) => {
+                let alias_info = entry
+                    .alias
+                    .as_deref()
+                    .map(|a| format!(" (alias: {a})"))
+                    .unwrap_or_default();
+                println!("Registered: {}{alias_info}", entry.path);
+                return Ok(());
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+    }
+    if let Commands::Unregister { ref path_or_alias } = cli.command {
+        let mut registry = codegraph_mcp_tools::registry::Registry::load();
+        if registry.unregister(path_or_alias)? {
+            println!("Unregistered: {path_or_alias}");
+            return Ok(());
+        }
+        println!("Not found: {path_or_alias}");
+        std::process::exit(1);
+    }
+    if let Commands::Repos = cli.command {
+        let repos = codegraph_mcp_tools::registry::Registry::load().list();
+        if repos.is_empty() {
+            println!("No repositories registered.");
+            println!("Use: codegraph register <path> [--alias name]");
+        }
+        for entry in repos {
+            let alias = entry
+                .alias
+                .as_deref()
+                .filter(|a| !a.is_empty())
+                .map(|a| format!("  ({a})"))
+                .unwrap_or_default();
+            println!("  {}{alias}", entry.path);
+            if let Some(dir) = entry.data_dir.as_deref().filter(|d| !d.is_empty()) {
+                let missing = if Path::new(dir).is_dir() {
+                    ""
+                } else {
+                    " [MISSING]"
+                };
+                println!("    data_dir: {dir}{missing}");
+            }
+        }
+        return Ok(());
+    }
     if let Commands::Uninstall {
         ref path,
         hooks,
@@ -804,6 +877,9 @@ async fn run_cli(cli: Cli) -> Result<()> {
         | Commands::Tool { .. }
         | Commands::Hooks { .. }
         | Commands::Uninstall { .. }
+        | Commands::Register { .. }
+        | Commands::Unregister { .. }
+        | Commands::Repos
         | Commands::Doctor { .. }
         | Commands::DetectChanges { .. }
         | Commands::PrReport { .. }

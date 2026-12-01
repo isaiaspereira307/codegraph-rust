@@ -6,6 +6,7 @@ pub mod flows;
 pub mod git_changes;
 pub mod graph_tool_executor;
 pub mod graph_tool_schemas;
+pub mod registry;
 pub mod review;
 
 pub use graph_tool_executor::*;
