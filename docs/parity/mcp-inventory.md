@@ -1,7 +1,7 @@
 # Inventário de ferramentas MCP: CRG × Rust
 
 Critério do P1 (`docs/superpowers/plans/2026-11-25-p1-paridade-e-qualidade.md`): comparar as
-ferramentas MCP do Rust com as 31 do CRG e documentar as ausências. Medido em 2026-11-27 contra o
+ferramentas MCP do Rust com as 30 do CRG (total recontado em 2026-12-01; o "31" original estava errado, e eram "21 de 30" com equivalente) e documentar as ausências. Medido em 2026-11-27 contra o
 CRG `bbdda4b` (`code_review_graph/main.py`, funções `*_tool`) e o Rust `397fd24`
 (`graph_tool_schemas.rs` + `build_or_update_graph` em `official_server.rs`).
 
@@ -13,7 +13,7 @@ git -C ../code-review-graph show bbdda4b:code_review_graph/main.py \
 codegraph tool list   # 29 ferramentas do executor; build_or_update_graph só no MCP
 ```
 
-## Com equivalente (23 de 31)
+## Com equivalente (23 de 30)
 
 | CRG | Rust | Nota |
 |---|---|---|
@@ -41,7 +41,7 @@ codegraph tool list   # 29 ferramentas do executor; build_or_update_graph só no
 | `list_repos_tool` | `list_repos` | relê o registro a cada chamada; sem cache |
 | `cross_repo_search_tool` | `cross_repo_search` | `serve --multi-repo` e `repo_root` por chamada ficam para depois: o servidor Rust atende só o cwd |
 
-## Ausentes (8 de 31)
+## Ausentes (7 de 30)
 
 | CRG | Motivo | Onde fica |
 |---|---|---|

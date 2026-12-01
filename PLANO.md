@@ -5,7 +5,7 @@ Objetivo: transformar este fork do `codegraph-rust` numa versão em Rust do
 indexa o repositório num grafo local e entrega a agentes de IA (via MCP e CLI) contexto de
 revisão determinístico e barato em tokens.
 
-Referência de comportamento: `../code-review-graph` (Python, v2.4.0, ~91k linhas, 31
+Referência de comportamento: `../code-review-graph` (Python, v2.4.0, ~91k linhas, 30
 ferramentas MCP, schema SQLite versão 15).
 
 ---
@@ -475,7 +475,7 @@ Fica para depois (vários itens foram fechados na P1; ver a seção P1):
 
 - `refactor` / `apply_refactor` (rename com preview; `refactor.py`).
 - ✅ Multi-repo (plano `docs/superpowers/plans/2026-12-01-fase5-multi-repo.md`, commits
-  `862a953..8cd2c3a e o commit das ferramentas MCP`): registro `$CRG_HOME/registry.json` (senão `~/.code-review-graph/registry.json`,
+  `2f70f86..e114e0e`): registro `$CRG_HOME/registry.json` (senão `~/.code-review-graph/registry.json`,
   compartilhado com o CRG), comandos `register`/`unregister`/`repos` e ferramentas `list_repos` e
   `cross_repo_search` (busca FTS por repositório, intercalada por rank). Fica para depois:
   `serve --multi-repo`/`repo_root` por chamada, `set_data_dir`/`--data-dir` no `register`.
@@ -615,7 +615,7 @@ Entregue:
   pontes, lacunas, surpresas); `insights.rs` dividido; `GraphQuery::get_hub_nodes` legado removido.
 - Escala medida a 12k/25k/50k nós (`docs/parity/scale.md`). Herança no `AnalysisGraph` medida e
   recusada; `OVERRIDES` descartado (o CRG não emite): `docs/parity/analysis-heritage.md`.
-- Inventário MCP: 23 das 31 ferramentas do CRG com equivalente, 8 ausentes (Fase 5 ou removidas
+- Inventário MCP: 23 das 30 ferramentas do CRG com equivalente, 7 ausentes (Fase 5 ou removidas
   por desenho), 7 só no Rust (`docs/parity/mcp-inventory.md`).
 
 Alvos não atingidos (medidos e documentados, sem plano):
