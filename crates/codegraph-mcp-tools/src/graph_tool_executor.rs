@@ -16,6 +16,8 @@ const UNCACHED_TOOLS: &[&str] = &[
     "list_repos",
     "cross_repo_search",
     "generate_wiki",
+    "get_wiki_page",
+    "get_docs_section",
 ];
 
 /// `, showing N of M` when a list was cut.
@@ -422,6 +424,8 @@ impl GraphToolExecutor {
                 "get_bridge_nodes" => self.execute_get_bridge_nodes(parameters.clone()).await?,
                 "get_knowledge_gaps" => self.execute_get_knowledge_gaps(parameters.clone()).await?,
                 "generate_wiki" => self.execute_generate_wiki(parameters.clone()).await?,
+                "get_wiki_page" => self.execute_get_wiki_page(parameters.clone())?,
+                "get_docs_section" => self.execute_get_docs_section(parameters.clone())?,
                 "list_repos" => self.execute_list_repos().await?,
                 "cross_repo_search" => self.execute_cross_repo_search(parameters.clone()).await?,
                 "get_suggested_questions" => self.execute_get_suggested_questions().await?,
@@ -1133,6 +1137,42 @@ impl GraphToolExecutor {
         }))
     }
 
+    /// Execute get_wiki_page - reads `<project>/.code-review-graph/wiki`, so never cached
+    fn execute_get_wiki_page(&self, params: JsonValue) -> Result<JsonValue> {
+        let name = params["community_name"]
+            .as_str()
+            .ok_or_else(|| McpError::Protocol("community_name is required".to_string()))?;
+        let max_chars = match params.get("max_chars") {
+            None | Some(JsonValue::Null) => 20_000,
+            Some(v) => v.as_u64().filter(|n| *n >= 1).ok_or_else(|| {
+                McpError::Protocol("max_chars must be an integer >= 1".to_string())
+            })? as usize,
+        };
+        let wiki_dir = self
+            .graph_query
+            .store()
+            .root()
+            .join(".code-review-graph")
+            .join("wiki");
+        Ok(json!({
+            "tool": "get_wiki_page",
+            "parameters": { "community_name": name, "max_chars": max_chars },
+            "result": crate::wiki::wiki_page_result(&wiki_dir, name, max_chars)
+        }))
+    }
+
+    /// Execute get_docs_section - reads the project's reference file, so never cached
+    fn execute_get_docs_section(&self, params: JsonValue) -> Result<JsonValue> {
+        let name = params["section_name"]
+            .as_str()
+            .ok_or_else(|| McpError::Protocol("section_name is required".to_string()))?;
+        Ok(json!({
+            "tool": "get_docs_section",
+            "parameters": { "section_name": name },
+            "result": crate::docs_section::docs_section(self.graph_query.store().root(), name)
+        }))
+    }
+
     /// Execute list_repos - the multi-repo registry, re-read on every call
     async fn execute_list_repos(&self) -> Result<JsonValue> {
         let repos = crate::registry::Registry::load().list();
@@ -1632,13 +1672,13 @@ mod tests {
     #[test]
     fn test_tool_schemas_available() {
         let schemas = GraphToolExecutor::get_tool_schemas();
-        assert_eq!(schemas.len(), 30);
+        assert_eq!(schemas.len(), 32);
     }
 
     #[test]
     fn test_tool_names() {
         let names = GraphToolExecutor::get_tool_names();
-        assert_eq!(names.len(), 30);
+        assert_eq!(names.len(), 32);
         assert!(names.contains(&"get_review_context".to_string()));
         assert!(names.contains(&"detect_changes".to_string()));
         assert!(names.contains(&"get_impact_radius".to_string()));
@@ -1675,6 +1715,8 @@ mod tests {
         assert!(is_uncached("list_repos"));
         assert!(is_uncached("cross_repo_search"));
         assert!(is_uncached("generate_wiki"));
+        assert!(is_uncached("get_wiki_page"));
+        assert!(is_uncached("get_docs_section"));
     }
 
     #[test]

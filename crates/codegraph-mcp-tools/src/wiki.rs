@@ -337,9 +337,146 @@ pub async fn generate_wiki(query: &GraphQuery, wiki_dir: &Path, force: bool) -> 
     Ok(report)
 }
 
+/// Wiki page for a community name: `<slug>.md`, else an exact filename inside `wiki_dir`, else the
+/// first `*.md` (sorted by name) whose stem contains the slug. `None` when absent or when the
+/// file resolves outside `wiki_dir`.
+pub fn get_wiki_page(wiki_dir: &Path, page_name: &str) -> Option<String> {
+    let slug = slugify(page_name);
+    if let Some(text) = read_inside(wiki_dir, &wiki_dir.join(format!("{slug}.md"))) {
+        return Some(text);
+    }
+    // An absolute `page_name` replaces the base in `join`; `read_inside` then rejects it.
+    if let Some(text) = read_inside(wiki_dir, &wiki_dir.join(page_name)) {
+        return Some(text);
+    }
+    let mut names: Vec<String> = std::fs::read_dir(wiki_dir)
+        .ok()?
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .filter(|n| {
+            Path::new(n).extension().is_some_and(|e| e == "md")
+                && Path::new(n)
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .is_some_and(|stem| stem.contains(&slug))
+        })
+        .collect();
+    names.sort();
+    names
+        .into_iter()
+        .find_map(|n| read_inside(wiki_dir, &wiki_dir.join(n)))
+}
+
+/// UTF-8 (lossy) text of `path` when it is a file whose canonical path stays under `wiki_dir`.
+fn read_inside(wiki_dir: &Path, path: &Path) -> Option<String> {
+    let root = wiki_dir.canonicalize().ok()?;
+    let real = path.canonicalize().ok()?;
+    if !real.starts_with(&root) || !real.is_file() {
+        return None;
+    }
+    let bytes = std::fs::read(real).ok()?;
+    Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// Hard ceiling for one wiki page in one MCP response.
+pub const MAX_WIKI_CHARS: usize = 80_000;
+
+/// CRG `get_wiki_page_func` response: the page cut to `max_chars` Unicode scalar values (capped at
+/// [`MAX_WIKI_CHARS`]) with `total_chars` and `truncated`, or `status: not_found`.
+pub fn wiki_page_result(
+    wiki_dir: &Path,
+    community_name: &str,
+    max_chars: usize,
+) -> serde_json::Value {
+    let Some(content) = get_wiki_page(wiki_dir, community_name) else {
+        return serde_json::json!({
+            "status": "not_found",
+            "summary": format!("No wiki page found for '{community_name}'."),
+        });
+    };
+    let total_chars = content.chars().count();
+    let limit = max_chars.min(MAX_WIKI_CHARS);
+    let truncated = total_chars > limit;
+    let shown: String = content.chars().take(limit).collect();
+    let cut = if truncated {
+        format!(", showing first {limit}")
+    } else {
+        String::new()
+    };
+    serde_json::json!({
+        "status": "ok",
+        "summary": format!("Wiki page for '{community_name}' ({total_chars} chars){cut}"),
+        "content": shown,
+        "total_chars": total_chars,
+        "truncated": truncated,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wiki_page_by_slug_exact_and_partial() {
+        let dir = tempfile::tempdir().unwrap();
+        let w = dir.path();
+        std::fs::write(w.join("data-processing.md"), "dp").unwrap();
+        std::fs::write(w.join("zeta-core.md"), "zeta").unwrap();
+        std::fs::write(w.join("alpha-core.md"), "alpha").unwrap();
+        assert_eq!(get_wiki_page(w, "Data Processing").as_deref(), Some("dp"));
+        assert_eq!(get_wiki_page(w, "zeta-core.md").as_deref(), Some("zeta"));
+        // Partial: the first stem in sorted order containing the slug.
+        assert_eq!(get_wiki_page(w, "core").as_deref(), Some("alpha"));
+        assert_eq!(get_wiki_page(w, "missing"), None);
+        assert_eq!(get_wiki_page(&w.join("nope"), "core"), None);
+    }
+
+    #[test]
+    fn wiki_page_rejects_traversal() {
+        let dir = tempfile::tempdir().unwrap();
+        let w = dir.path().join("wiki");
+        std::fs::create_dir(&w).unwrap();
+        std::fs::write(dir.path().join("graph.db"), "secret").unwrap();
+        std::fs::write(dir.path().join("outside.md"), "outside").unwrap();
+        assert_eq!(get_wiki_page(&w, "../graph.db"), None);
+        assert_eq!(get_wiki_page(&w, "../outside.md"), None);
+        assert_eq!(get_wiki_page(&w, "/etc/passwd"), None);
+        let abs = dir.path().join("outside.md");
+        assert_eq!(get_wiki_page(&w, abs.to_str().unwrap()), None);
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(dir.path().join("outside.md"), w.join("leak.md")).unwrap();
+            assert_eq!(get_wiki_page(&w, "leak"), None);
+            assert_eq!(get_wiki_page(&w, "leak.md"), None);
+            assert_eq!(get_wiki_page(&w, "lea"), None);
+        }
+    }
+
+    #[test]
+    fn wiki_page_truncates_by_chars() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("core.md"), "ééé日本語").unwrap();
+        let v = wiki_page_result(dir.path(), "core", 3);
+        assert_eq!(v["status"], "ok");
+        assert_eq!(v["content"], "ééé");
+        assert_eq!(v["total_chars"], 6);
+        assert_eq!(v["truncated"], true);
+        assert_eq!(
+            v["summary"],
+            "Wiki page for 'core' (6 chars), showing first 3"
+        );
+        let v = wiki_page_result(dir.path(), "core", 20_000);
+        assert_eq!(v["content"], "ééé日本語");
+        assert_eq!(v["truncated"], false);
+        assert_eq!(v["summary"], "Wiki page for 'core' (6 chars)");
+        let v = wiki_page_result(dir.path(), "nope", 10);
+        assert_eq!(v["status"], "not_found");
+        assert_eq!(v["summary"], "No wiki page found for 'nope'.");
+        // The hard cap applies even when the caller asks for more.
+        std::fs::write(dir.path().join("big.md"), "x".repeat(MAX_WIKI_CHARS + 5)).unwrap();
+        let v = wiki_page_result(dir.path(), "big", 1_000_000);
+        assert_eq!(v["content"].as_str().unwrap().len(), MAX_WIKI_CHARS);
+        assert_eq!(v["truncated"], true);
+    }
 
     #[test]
     fn md_cell_escapes_pipes_and_newlines() {

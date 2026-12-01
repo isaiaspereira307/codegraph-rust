@@ -616,7 +616,7 @@ Entregue:
   pontes, lacunas, surpresas); `insights.rs` dividido; `GraphQuery::get_hub_nodes` legado removido.
 - Escala medida a 12k/25k/50k nós (`docs/parity/scale.md`). Herança no `AnalysisGraph` medida e
   recusada; `OVERRIDES` descartado (o CRG não emite): `docs/parity/analysis-heritage.md`.
-- Inventário MCP: 23 das 30 ferramentas do CRG com equivalente, 7 ausentes (Fase 5 ou removidas
+- Inventário MCP (atualizado no fim da Fase 5): 26 das 30 ferramentas do CRG com equivalente, 4 ausentes (refactor, apply_refactor, embed_graph, run_postprocess; antes da Fase 5 eram 23 e 7) (Fase 5 ou removidas
   por desenho), 7 só no Rust (`docs/parity/mcp-inventory.md`).
 
 Alvos não atingidos (medidos e documentados, sem plano):

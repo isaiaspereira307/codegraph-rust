@@ -89,6 +89,8 @@ impl GraphToolSchemas {
             Self::list_repos(),
             Self::cross_repo_search(),
             Self::generate_wiki(),
+            Self::get_wiki_page(),
+            Self::get_docs_section(),
         ]
     }
 
@@ -786,6 +788,54 @@ impl GraphToolSchemas {
         }
     }
 
+    /// Schema for get_wiki_page (one generated wiki page)
+    pub fn get_wiki_page() -> ToolSchema {
+        ToolSchema {
+            name: "get_wiki_page".to_string(),
+            description: "Read one page of the wiki written by generate_wiki, by community name \
+                (slugified for the filename; an exact filename or a partial name also works). \
+                Returns the markdown cut to max_chars, with total_chars and truncated."
+                .to_string(),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "community_name": {
+                        "type": "string",
+                        "description": "Community name to look up (slugified for the filename)"
+                    },
+                    "max_chars": {
+                        "type": "integer", "minimum": 1, "maximum": 80000, "default": 20000,
+                        "description": "Characters of page content to return (capped at 80000)"
+                    }
+                },
+                "required": ["community_name"]
+            }),
+        }
+    }
+
+    /// Schema for get_docs_section (tagged section of the LLM-optimized reference)
+    pub fn get_docs_section() -> ToolSchema {
+        ToolSchema {
+            name: "get_docs_section".to_string(),
+            description:
+                "Return one section of the LLM-optimized codegraph reference, so only the \
+                documentation needed is loaded. Sections: usage, review-delta, review-pr, \
+                commands, legal, watch, languages, troubleshooting. A project copy at \
+                docs/LLM-OPTIMIZED-REFERENCE.md takes precedence."
+                    .to_string(),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "section_name": {
+                        "type": "string",
+                        "description": "Exact section name, e.g. usage or review-delta"
+                    }
+                },
+                "required": ["section_name"]
+            }),
+        }
+    }
+
     /// Schema for list_repos (multi-repo registry)
     pub fn list_repos() -> ToolSchema {
         ToolSchema {
@@ -927,7 +977,7 @@ mod tests {
     #[test]
     fn test_all_schemas_valid() {
         let schemas = GraphToolSchemas::all();
-        assert_eq!(schemas.len(), 30, "Should have exactly 30 tool schemas");
+        assert_eq!(schemas.len(), 32, "Should have exactly 32 tool schemas");
 
         for schema in schemas {
             assert!(!schema.name.is_empty(), "Schema name should not be empty");
@@ -955,7 +1005,7 @@ mod tests {
     #[test]
     fn test_tool_names() {
         let names = GraphToolSchemas::tool_names();
-        assert_eq!(names.len(), 30);
+        assert_eq!(names.len(), 32);
         for flow_tool in [
             "list_flows",
             "get_flow",

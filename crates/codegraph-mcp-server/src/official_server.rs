@@ -354,6 +354,21 @@ pub struct GenerateWikiRequest {
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
+pub struct GetWikiPageRequest {
+    /// Community name to look up (slugified for the filename)
+    pub community_name: String,
+    /// Characters of page content to return (1-80000, default 20000)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_chars: Option<u32>,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
+pub struct GetDocsSectionRequest {
+    /// Exact section name: usage, review-delta, review-pr, commands, legal, watch, languages or troubleshooting
+    pub section_name: String,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
 pub struct CrossRepoSearchRequest {
     /// Search string to match against node names
     pub query: String,
@@ -579,6 +594,26 @@ impl CodeGraphMCPServer {
         params: Parameters<GenerateWikiRequest>,
     ) -> Result<CallToolResult, McpError> {
         self.call_tool("generate_wiki", &params.0).await
+    }
+
+    #[tool(
+        description = "Read one page of the wiki written by generate_wiki, by community name. Returns the markdown cut to max_chars, with total_chars and truncated."
+    )]
+    async fn get_wiki_page(
+        &self,
+        params: Parameters<GetWikiPageRequest>,
+    ) -> Result<CallToolResult, McpError> {
+        self.call_tool("get_wiki_page", &params.0).await
+    }
+
+    #[tool(
+        description = "Return one section of the LLM-optimized codegraph reference: usage, review-delta, review-pr, commands, legal, watch, languages or troubleshooting."
+    )]
+    async fn get_docs_section(
+        &self,
+        params: Parameters<GetDocsSectionRequest>,
+    ) -> Result<CallToolResult, McpError> {
+        self.call_tool("get_docs_section", &params.0).await
     }
 
     #[tool(

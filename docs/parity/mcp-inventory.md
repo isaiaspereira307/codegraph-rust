@@ -10,10 +10,10 @@ Reprodução:
 ```bash
 git -C ../code-review-graph show bbdda4b:code_review_graph/main.py \
   | grep -oE '^(async )?def [a-z_]+_tool' | sed 's/.*def //' | sort
-codegraph tool list   # 30 ferramentas do executor; build_or_update_graph só no MCP
+codegraph tool list   # 32 ferramentas do executor; build_or_update_graph só no MCP
 ```
 
-## Com equivalente (23 de 30)
+## Com equivalente (26 de 30)
 
 | CRG | Rust | Nota |
 |---|---|---|
@@ -40,16 +40,16 @@ codegraph tool list   # 30 ferramentas do executor; build_or_update_graph só no
 | `get_suggested_questions_tool` | `get_suggested_questions` | |
 | `list_repos_tool` | `list_repos` | relê o registro a cada chamada; sem cache |
 | `cross_repo_search_tool` | `cross_repo_search` | `serve --multi-repo` e `repo_root` por chamada ficam para depois: o servidor Rust atende só o cwd |
+| `generate_wiki_tool` | `generate_wiki` | escreve `.code-review-graph/wiki`; sem cache |
+| `get_wiki_page_tool` | `get_wiki_page` | lê a mesma pasta; sem cache; paridade em `docs/parity/wiki.md` |
+| `get_docs_section_tool` | `get_docs_section` | referência embutida reescrita para o `codegraph`, sem a seção `embeddings`; sem cache |
 
-## Ausentes (7 de 30)
+## Ausentes (4 de 30)
 
 | CRG | Motivo | Onde fica |
 |---|---|---|
 | `refactor_tool` | refactor/rename com preview não portado | Fase 5 (adiado) |
 | `apply_refactor_tool` | idem | Fase 5 (adiado) |
-| `generate_wiki_tool` | `generate_wiki` | escreve `.code-review-graph/wiki`; sem cache |
-| `get_wiki_page_tool` | idem | Fase 5 (adiado) |
-| `get_docs_section_tool` | idem | Fase 5 (adiado) |
 | `embed_graph_tool` | embeddings removidos por desenho (Fase 0) | fora do escopo (decidido 2026-12-01) |
 | `run_postprocess_tool` | o pós-processo roda no `finalize` de todo `build`/`update`; níveis por `--skip-flows`/`--skip-postprocess` ou `CODEGRAPH_POSTPROCESS` | sem plano: `build_or_update_graph` cobre |
 
