@@ -480,7 +480,15 @@ Fica para depois (vários itens foram fechados na P1; ver a seção P1):
   `cross_repo_search` (busca FTS por repositório, intercalada por rank). Fica para depois:
   `serve --multi-repo`/`repo_root` por chamada, `set_data_dir`/`--data-dir` no `register`. Revisão final: registro ilegível não é mais
   sobrescrito.
-- Wiki: `generate_wiki`, `get_wiki_page`, `get_docs_section` (sem LLM por padrão).
+- ✅ Wiki (plano `docs/superpowers/plans/2026-12-01-fase5-wiki.md`, commits `50a031b..2494c9d`):
+  `codegraph wiki` e as ferramentas `generate_wiki`, `get_wiki_page` e `get_docs_section`, port de
+  `wiki.py`/`tools/docs.py`, sem LLM. Páginas por comunidade mais `index.md` em
+  `.code-review-graph/wiki/`, só reescreve o que mudou (`--force` reescreve tudo). Paridade
+  (`docs/parity/wiki.md`): goldens do CRG na fixture e, sobre o mesmo `graph.db` deste repo, 203
+  páginas idênticas byte a byte (0 diferenças; `compare_wiki.py`). `get_wiki_page` confina a leitura
+  a `wiki/` e ordena o casamento parcial; `get_docs_section` serve a referência embutida reescrita
+  para o `codegraph` (sem a seção `embeddings`). Fica para depois: wiki por `serve --multi-repo`,
+  tempo em release (medido só em debug: 5,7 s contra 0,93 s do CRG).
 - ✅ Visualização HTML e exports (plano `docs/superpowers/plans/2026-11-30-fase5-visualizacao.md`,
   7 tasks, commits `b9a23dc`..`docs: close Fase 5 visualization`; ledger
   `.superpowers/sdd/2026-11-30-fase5-visualizacao/progress.md`): `codegraph visualize`, port do
@@ -584,7 +592,7 @@ Em ordem; cada item ganha plano próprio em `docs/superpowers/plans/`:
    `nix` para `[target.'cfg(unix)'.dependencies]` com guardas `cfg(unix)` em `process.rs` e
    `codegraph.rs`).
 
-Adiado ("por ora não"): demais itens da Fase 5 (refactor, multi-repo, wiki,
+Adiado ("por ora não"): demais itens da Fase 5 (refactor,
 plataformas extras; a visualização saiu em 2026-11-30). As linguagens restantes e a paridade de risco entraram na P1.
 
 ## P1 — Paridade e qualidade ✅ (2026-11-25 a 2026-11-27)
