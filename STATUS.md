@@ -1,0 +1,73 @@
+# STATUS — port Rust do `code-review-graph`
+
+`PLANO.md` conta a história; **este arquivo é a lista única e viva do que resta**. Critério:
+todo item tem forma de verificação, evidência e decisão (corrigir, aceitar ou fazer depois).
+Atualizado em 2026-12-01.
+
+Legenda: ✅ feito e verificado · 🔄 em execução · ⏳ pendente de execução · 🤝 divergência
+aceita/documentada · ❌ bloqueado.
+
+Verificação rápida do estado:
+
+```bash
+git tag -l                         # P0: vazio = release não cortado
+codegraph tool list                # contagem de ferramentas do executor
+python3 scripts/parity/check_p1.py # 151 pisos de paridade congelados
+cargo fmt --all -- --check
+cargo test --workspace
+```
+
+## P0 — antes de poder dizer que o Rust substitui o CRG em produção
+
+| Item | Critério de aceite | Evidência | Decisão |
+|---|---|---|---|
+| Primeiro release | tag `v*`, 4 alvos, `.sha256`/`SHA256SUMS`, binários publicados | `git tag -l` vazio; `.github/workflows/release.yml` existe | ⏳ fazer; é o próximo marco |
+| Tap Homebrew + secret | fórmula publicada no tap e `HOMEBREW_TAP_TOKEN` configurado | não criado | ⏳ fazer junto com o release |
+| Workflow em runner | `workflow_dispatch` dry-run verde; `ruby -c` e `brew` executados | nunca rodou num runner | ⏳ validar antes de anunciar |
+| Windows | build de Release para Windows | hoje não compila: `mmap.rs`/`windows_sys`, `nix` sem `cfg(unix)`, `process.rs`/`codegraph.rs` | ⏳ corrigir `mmap.rs`, mover `nix` para `[target.'cfg(unix)'.dependencies]`, guardar `cfg(unix)`; se não der, declarar Windows fora do suporte |
+| `pr-report` v1 | seções de impacto e lacunas de teste no relatório | `detect_changes` real não devolve esses dados; `action.yml` existe | ⏳ ampliar dados ou declarar v1 sem essas seções |
+
+## Ferramentas e superfície
+
+| Item | Critério de aceite | Evidência | Decisão |
+|---|---|---|---|
+| `refactor` (`dead_code`, `suggest`) | goldens do CRG sobre o mesmo `graph.db`: mesma lista, ordem e campos | plano 1 `docs/superpowers/plans/2026-12-01-fase5-refactor-1-dead-code.md`; nenhum módulo `src/refactor/` existe | 🔄 implementando (item 3 do pedido) |
+| `refactor` (`rename`) + `apply_refactor` | mesmo formato do CRG; preview em `refactors.db` com TTL 600 s; recusa symlink fora da raiz | spec `docs/superpowers/specs/2026-12-01-fase5-refactor-design.md`; plano 2 ainda não escrito | 🔄 escrever plano 2 e implementar |
+| Inventário MCP | 28 de 30 ferramentas com equivalente; 2 ausentes removidas por desenho | `docs/parity/mcp-inventory.md`: 26/30 hoje | 🔄 atualizar após `refactor`/`apply_refactor` |
+| Multi-repo por chamada | `serve --multi-repo` e `repo_root` por chamada abrindo o store pedido | `docs/parity/mcp-inventory.md` | ⏳ fazer depois do release |
+| `set_data_dir`/`--data-dir` no `register` | registro aponta para diretório de dados escolhido | plano Fase 5 multi-repo | ⏳ |
+| Wiki multi-repo + tempo em release | wiki por `serve --multi-repo`; medir em `--release` | `docs/parity/wiki.md` (203 páginas idênticas, só debug: 5,7 s vs 0,93 s) | ⏳ |
+| Visualização | `--format svg`; leitura dirigida da vizinhança | `docs/parity/visualize.md`: payload ~110 MiB vs 46 MiB do CRG | ⏳ |
+| Demais plataformas de instalação | cursor, windsurf, zed, continue, opencode, gemini-cli, qwen, kiro, copilot; skills para Codex; instalação global | Fase 5 só cobre Claude Code/Codex por projeto | ⏳ sob demanda |
+
+## Paridade e qualidade
+
+| Item | Critério / número congelado | Evidência | Decisão |
+|---|---|---|---|
+| Risco por função, cenário 1 | 34/35 | 32/35 em `docs/parity/p1-baseline.md` (`check_p1.py`) | ⏳ pendente; não bloqueia o release |
+| Entry points Python no repo do CRG | Δ ≤ 5% (≤ 175 contra 167) | 199 em `docs/parity/p1-baseline.md`; faltam anotação de retorno/atributo `self.x` e `def` aninhado | ⏳ pendente; número congelado |
+| `update` de 2 arquivos | ≤ 1,2× o CRG em release | release ok; debug 66 s vs 15 s, custo em `resolution_exact_lexical` | 🤝 alvo de debug descartado (R11) |
+| `REFERENCES` no tier `fast` | decidir se entra no padrão | desligado; ligar cresce o grafo 7,9% (`docs/parity/p1-baseline.md`) | 🤝 manter desligado no `fast`; `full` já cobre |
+| Inserção de `flow_memberships` | escalar sem 219 s a 50k nós | `docs/parity/scale.md` | ⏳ pendente |
+| Ordem de pontes com empate; `python_module_files` sem normalizar `.` | igualdade com o CRG | ledger P1 | ⏳ pendente, baixo impacto |
+| Lacunas de paridade por linguagem | ver `PLANO.md` Fase 2 e `docs/parity/baseline.md` | TS `function*`/`#x`; Go `is_test` e nome ambíguo; Java `record`/`receiver_form=expression`; Rust `super::` acima da raiz, `mod` inline, `.rs` solto, alocação por aresta; Python `CONTAINS` de classe aninhada e lista de stdlib 3.15 vs 3.13; Kotlin INHERITS 0.167; Dart CONTAINS 0.833 | ⏳ pendentes, por linguagem, sob demanda |
+| Nós `Directory` e CONTAINS raiz→subdir | não existem no CRG | sonda python 0.958 → 0.902; python-imports 1.000 → 0.909 | 🤝 aceito e medido |
+| Herança no `AnalysisGraph` | igualdade com o CRG | medida e recusada em `docs/parity/analysis-heritage.md`; `GraphQuery` segue herança, `AnalysisGraph` não | 🤝 divergência intencional |
+| Leiden ≠ igraph | ARI registrado, determinístico | `docs/parity/baseline.md`; P1 removeu dependência do cwd | 🤝 aceito (Decisão 3) |
+| Tier LSP `balanced` | substituir heurísticas | `docs/parity/lsp-tier.md`: CALLS cai para 0,429 | 🤝 recusado; `fast` segue padrão |
+| Clippy estrito `-D warnings` | CI sem diagnostics | falha em diagnósticos preexistentes de `codegraph-core` | 🤝 divulgar limite; corrigir em plano separado |
+
+## Higiene documental e harness
+
+| Item | Critério de aceite | Evidência | Decisão |
+|---|---|---|---|
+| `STATUS.md` único | todo resto com critério/evidência/decisão | este arquivo | ✅ criado |
+| Contradições em `PLANO.md` | texto velho removido onde a P1/Distribution já fechou | `qualified_name`, `import_context`, resolução Rust, Fase 5/Distribuição ✅; ponteiro ao topo para `STATUS.md` | ✅ corrigido (2026-12-01) |
+| Guias legados em `docs/` | sem instrução de produto antigo; ponteiros para README/CLI/Action | `CLEAN_INSTALL`, `AGENTIC_CLI`, `AI_PROVIDERS`, `AGENT_PROMPT_TIERS`, `TESTING` reescritos; `docs/README.md` separa "Current" de "Historical" | ✅ reescrito (2026-12-01) |
+| Polimento do harness | sem traceback e com diagnóstico útil | `_check_crg_schema` sem `metadata`/sem arquivo, `uv`/`git` ausentes, stdout+stderr em falha, `_emit` reusado no `compare`, seção explícita de divergência de linguagem; URIs `file:` já usam `Path.as_uri()` | ✅ corrigido; `python3 -m unittest discover -s scripts/parity -v` → 31/31 |
+| IDs canônicos em `qualified_name` | mesmo grafo por `.`, absoluto e `./../fx/.` | Fase 2.5 item 1 diz que falta; P1 diz que está canônico | ✅ feito na P1; texto velho a corrigir |
+
+## Como atualizar
+
+Ao fechar um item, troque o símbolo, acrescente o comando exato que verificou e o hash do commit.
+Não apague itens aceitos como 🤝: eles precisam continuar visíveis para quem comparar com o CRG.
