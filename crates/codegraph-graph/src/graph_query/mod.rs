@@ -445,4 +445,31 @@ impl GraphQuery {
     pub async fn count_nodes_for_project(&self) -> Result<usize> {
         Ok(self.snapshot().await?.graph.node_count())
     }
+
+    pub async fn find_dead_code(
+        &self,
+        kind: Option<String>,
+        file_pattern: Option<String>,
+    ) -> anyhow::Result<Vec<crate::refactor::DeadSymbol>> {
+        let root = self.store.root().to_path_buf();
+        self.store
+            .with_conn(move |conn| {
+                Ok(crate::refactor::find_dead_code(
+                    conn,
+                    &root,
+                    kind.as_deref(),
+                    file_pattern.as_deref(),
+                )?)
+            })
+            .await
+    }
+
+    pub async fn suggest_refactorings(
+        &self,
+    ) -> anyhow::Result<Vec<crate::refactor::Suggestion>> {
+        let root = self.store.root().to_path_buf();
+        self.store
+            .with_conn(move |conn| Ok(crate::refactor::suggest_refactorings(conn, &root)?))
+            .await
+    }
 }
