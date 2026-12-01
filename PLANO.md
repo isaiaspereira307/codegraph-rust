@@ -8,6 +8,9 @@ revisão determinístico e barato em tokens.
 Referência de comportamento: `../code-review-graph` (Python, v2.4.0, ~91k linhas, 30
 ferramentas MCP, schema SQLite versão 15).
 
+> **Estado vivo:** `STATUS.md` é a lista única do que resta (com critério de aceite,
+> evidência e decisão por item). Este arquivo conta a história e as fases fechadas.
+
 ---
 
 ## Fase 0 — Limpeza da camada de IA ✅ (commit `533a821` na `main`)
@@ -307,8 +310,9 @@ demanda, depois do MVP.
    chave. Fixture de 2 arquivos em `.`, caminho absoluto e `./../fx/.`: mesmos UUIDs.
    `GRAPH_SHAPE_VERSION` virou `crg-shape-8` (hoje `crg-shape-12`, em
    `crates/codegraph-mcp/src/indexer.rs`; `-11` com a resolução de módulos Rust e `-12` com o
-   alias só de `use` de topo; força rebuild de grafos antigos). Pendente:
-   `qualified_name` guarda o caminho cru, então `..` não é normalizado nessa coluna.
+   alias só de `use` de topo; força rebuild de grafos antigos). `qualified_name` canônico
+   concluído na P1: idêntico indexando por `.`, caminho absoluto ou `./../fx/.`
+   (`docs/parity/p1-baseline.md`).
 2. ✅ **`line` das arestas**: preencher a linha da chamada/import em CALLS e IMPORTS_FROM (hoje
    0, e o `TESTED_BY` herda o 0), a partir do `source_span`, como o CRG grava. O
    `get_review_context` e os snippets dependem disso. Incluir `line` na comparação do
@@ -473,7 +477,14 @@ Fica para depois (vários itens foram fechados na P1; ver a seção P1):
 
 ## Fase 5 — Produto e extras
 
-- `refactor` / `apply_refactor` (rename com preview; `refactor.py`).
+- `refactor` / `apply_refactor` (rename com preview; `refactor.py`): em execução
+  (2026-12-01). `dead_code` e `suggest` entregues com goldens do CRG
+  (`docs/superpowers/plans/2026-12-01-fase5-refactor-1-dead-code.md`); `rename` +
+  `apply_refactor` seguem o plano 2
+  (`docs/superpowers/plans/2026-12-01-fase5-refactor-2-rename-apply.md`) e a spec
+  (`docs/superpowers/specs/2026-12-01-fase5-refactor-design.md`): preview pendente em
+  `.code-review-graph/refactors.db` (TTL 600 s), sem tocar no `write.lock` nem no
+  `data_version` do `graph.db`.
 - ✅ Multi-repo (plano `docs/superpowers/plans/2026-12-01-fase5-multi-repo.md`, commits
   `2f70f86..1067480`): registro `$CRG_HOME/registry.json` (senão `~/.code-review-graph/registry.json`,
   compartilhado com o CRG), comandos `register`/`unregister`/`repos` e ferramentas `list_repos` e
@@ -592,8 +603,9 @@ Em ordem; cada item ganha plano próprio em `docs/superpowers/plans/`:
    `nix` para `[target.'cfg(unix)'.dependencies]` com guardas `cfg(unix)` em `process.rs` e
    `codegraph.rs`).
 
-Adiado ("por ora não"): demais itens da Fase 5 (refactor,
-plataformas extras; a visualização saiu em 2026-11-30). As linguagens restantes e a paridade de risco entraram na P1.
+Adiado ("por ora não"): demais itens da Fase 5 (plataformas extras de instalação; a
+visualização saiu em 2026-11-30 e o `refactor` entrou em execução em 2026-12-01, ver Fase 5).
+As linguagens restantes e a paridade de risco entraram na P1.
 
 ## P1 — Paridade e qualidade ✅ (2026-11-25 a 2026-11-27)
 
@@ -650,4 +662,5 @@ empate difere da do CRG; `python_module_files` sem normalizar `.`.
 5. ~~Fase 3 → **MVP**: binário instalável que substitui o CRG no fluxo de revisão do Claude Code~~ ✅.
 6. ~~Fase 4 (análise de grafo)~~ ✅; Fase 5 conforme o uso real pedir.
 7. ~~Distribuição (release, Homebrew, Action)~~ ✅ entregue; resta o primeiro release.
-8. ~~P1 (paridade e qualidade)~~ ✅. Próximo: P0 (primeiro release, tap, Windows) ou Fase 5.
+8. ~~P1 (paridade e qualidade)~~ ✅. Próximo: P0 (primeiro release, tap, Windows) e o
+   `refactor`/`apply_refactor` da Fase 5, em execução (ver `STATUS.md`).
