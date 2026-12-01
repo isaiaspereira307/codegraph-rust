@@ -17,8 +17,8 @@ pub const DEFAULT_MAX_DIFF_FILES: i64 = 25;
 pub const MAX_DIFF_FILES_CAP: i64 = 150;
 
 /// The result of applying (or dry-running) a preview, matching the CRG's
-/// response dict: `status`, `edits_applied`, `files_modified`; the dry run
-/// adds `dry_run`, `would_modify` and `diffs`.
+/// response dict exactly: `status`, `applied`, `edits_applied`,
+/// `files_modified`; the dry run adds `dry_run`, `would_modify` and `diffs`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ApplyResult {
     pub status: String,
@@ -27,23 +27,33 @@ pub struct ApplyResult {
     /// `Some(true)` only on the dry-run path.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dry_run: Option<bool>,
-    /// Edits applied (write path) or that would be applied (dry run); the
-    /// CRG's `edits_applied`. The dry-run response reports `applied: 0`
-    /// separately, which the tool layer derives from `dry_run`.
+    /// CRG `edits_applied`: edits applied on the write path, or that a dry
+    /// run would apply.
+    pub edits_applied: usize,
+    /// CRG `applied`: the write path's count; the CRG reports `0` on a dry
+    /// run and puts the would-be count in `edits_applied`.
     pub applied: usize,
     /// Files a real apply wrote, sorted; empty on a dry run.
     pub files_modified: Vec<String>,
-    /// Files that would change on a dry run, sorted.
-    pub would_modify: Vec<String>,
-    /// Unified diffs on a dry run, `a/<file>` / `b/<file>` headers exactly
-    /// like `difflib.unified_diff`.
-    pub diffs: Vec<String>,
+    /// Files that would change on a dry run, sorted; absent on a write.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub would_modify: Option<Vec<String>>,
+    /// CRG `diffs`: map of file path to unified diff string, `a/<file>` /
+    /// `b/<file>` headers exactly like `difflib.unified_diff`; dry run only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub diffs: Option<BTreeMap<String, String>>,
     /// Edits that no longer match their file (CRG `edits_skipped`), present
     /// only when some were skipped.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub edits_skipped: Option<usize>,
-    /// `max_diff_files` cut the diffs list (never the applied edits).
+    /// Rust-only: `max_diff_files` cut the diffs map (never the applied
+    /// edits); the CRG has no `max_diff_files` parameter.
+    #[serde(skip_serializing_if = "is_false")]
     pub truncated: bool,
+}
+
+fn is_false(flag: &bool) -> bool {
+    !*flag
 }
 
 /// One edit as the preview stored it in `refactors.db`.
@@ -223,37 +233,41 @@ pub fn apply_refactor(
 
     // --- Dry-run path: return diffs, no writes ---
     if dry_run {
-        // Only the diffs list is cut, never the applied edits.
-        let limit = max_diff_files.max(0) as usize;
+        // The pending refactor is NOT consumed: the user commits via a second
+        // call with dry_run=false. Only the diffs map is cut, never the
+        // applied edits.
         let total_edits: usize = planned.values().map(|(_, _, count, _)| count).sum();
-        let mut diffs: Vec<String> = planned
-            .iter()
-            .map(|(file, (original, new_content, _, _))| {
+        let mut files: Vec<&String> = planned.keys().collect();
+        files.sort();
+        let limit = max_diff_files.max(0) as usize;
+        let truncated = files.len() > limit;
+        let mut diffs = BTreeMap::new();
+        for file in files.into_iter().take(limit) {
+            let (original, new_content, _, _) = &planned[file.as_str()];
+            diffs.insert(
+                file.clone(),
                 difflib::unified_diff(
                     &difflib::lines_with_ends(original),
                     &difflib::lines_with_ends(new_content),
                     format!("a/{file}"),
                     format!("b/{file}"),
                     3,
-                )
-            })
-            .collect();
-        let truncated = diffs.len() > limit;
-        diffs.truncate(limit);
+                ),
+            );
+        }
         tracing::info!(
             "apply_refactor: dry-run {refactor_id} — {total_edits} edits would be applied to {} files",
             planned.len()
         );
-        // The pending refactor is NOT consumed: the user commits via a second
-        // call with dry_run=false.
         return Ok(ApplyResult {
             status: "ok".to_string(),
             error: None,
             dry_run: Some(true),
-            applied: total_edits,
+            edits_applied: total_edits,
+            applied: 0,
             files_modified: Vec::new(),
-            would_modify: planned.keys().cloned().collect(),
-            diffs,
+            would_modify: Some(planned.keys().cloned().collect()),
+            diffs: Some(diffs),
             edits_skipped: edits_skipped_field,
             truncated,
         });
@@ -297,10 +311,11 @@ pub fn apply_refactor(
         status: "ok".to_string(),
         error: None,
         dry_run: None,
+        edits_applied,
         applied: edits_applied,
         files_modified,
-        would_modify: Vec::new(),
-        diffs: Vec::new(),
+        would_modify: None,
+        diffs: None,
         edits_skipped: edits_skipped_field,
         truncated: false,
     })
@@ -312,10 +327,11 @@ fn empty_result(dry_run: bool) -> ApplyResult {
             status: "ok".to_string(),
             error: None,
             dry_run: Some(true),
+            edits_applied: 0,
             applied: 0,
             files_modified: Vec::new(),
-            would_modify: Vec::new(),
-            diffs: Vec::new(),
+            would_modify: Some(Vec::new()),
+            diffs: Some(BTreeMap::new()),
             edits_skipped: None,
             truncated: false,
         }
@@ -324,10 +340,11 @@ fn empty_result(dry_run: bool) -> ApplyResult {
             status: "ok".to_string(),
             error: None,
             dry_run: None,
+            edits_applied: 0,
             applied: 0,
             files_modified: Vec::new(),
-            would_modify: Vec::new(),
-            diffs: Vec::new(),
+            would_modify: None,
+            diffs: None,
             edits_skipped: None,
             truncated: false,
         }

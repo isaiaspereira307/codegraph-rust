@@ -1064,7 +1064,15 @@ impl PyScan {
 
     fn visit(&mut self, node: Node, scope: usize, bind: bool) {
         match node.kind() {
-            "comment" | "string_start" | "string_end" | "string_content" | "string" => {}
+            "comment" | "string_start" | "string_end" | "string_content" => {}
+            "string" => {
+                // An f-string's interpolation is code in the enclosing scope:
+                // the CRG reads it through the AST walk, which descends into
+                // JoinedStr. The string text itself is not code.
+                for child in node.named_children(&mut node.walk()) {
+                    self.visit(child, scope, false);
+                }
+            }
             "decorated_definition" => {
                 for child in node.named_children(&mut node.walk()) {
                     if child.kind() == "decorator" {

@@ -1,0 +1,231 @@
+{
+  "apply": {
+    "result": {
+      "applied": 0,
+      "diffs": {
+        "REPO/app.py": "--- a/REPO/app.py\n+++ b/REPO/app.py\n@@ -7,7 +7,7 @@\n class Widget:\n     \"\"\"A widget with a method used by main.\"\"\"\n \n-    def render(self):\n+    def show(self):\n         return \"widget\"\n \n \n",
+        "REPO/main.py": "--- a/REPO/main.py\n+++ b/REPO/main.py\n@@ -8,5 +8,5 @@\n \n \n def main():\n-    pkg.Widget().render()\n+    pkg.Widget().show()\n     return h(count)\n"
+      },
+      "dry_run": true,
+      "edits_applied": 2,
+      "files_modified": [],
+      "status": "ok",
+      "would_modify": [
+        "REPO/app.py",
+        "REPO/main.py"
+      ]
+    },
+    "target": "Widget.render"
+  },
+  "targets": {
+    "Widget.render": {
+      "created_at": 0,
+      "edits": [
+        {
+          "column": 9,
+          "confidence": "high",
+          "file": "REPO/app.py",
+          "line": 10,
+          "new": "show",
+          "old": "render",
+          "site": "definition"
+        },
+        {
+          "column": 18,
+          "confidence": "high",
+          "file": "REPO/main.py",
+          "line": 11,
+          "new": "show",
+          "old": "render",
+          "site": "call"
+        }
+      ],
+      "new_name": "show",
+      "old_name": "Widget.render",
+      "qualified_name": "/home/isaias/pessoal/meu-token-killer/codegraph-rust/crates/codegraph-graph/tests/fixtures/refactor/rename/repo/app.py::Widget.render",
+      "refactor_id": "REFID",
+      "stats": {
+        "high": 2,
+        "low": 0,
+        "medium": 0
+      },
+      "type": "rename"
+    },
+    "app.py::helper": {
+      "created_at": 0,
+      "edits": [
+        {
+          "column": 5,
+          "confidence": "high",
+          "file": "REPO/app.py",
+          "line": 14,
+          "new": "renamed_app_helper",
+          "old": "helper",
+          "site": "definition"
+        },
+        {
+          "column": 12,
+          "confidence": "high",
+          "file": "REPO/app.py",
+          "line": 19,
+          "new": "renamed_app_helper",
+          "old": "helper",
+          "site": "call"
+        }
+      ],
+      "new_name": "renamed_app_helper",
+      "old_name": "app.py::helper",
+      "qualified_name": "/home/isaias/pessoal/meu-token-killer/codegraph-rust/crates/codegraph-graph/tests/fixtures/refactor/rename/repo/app.py::helper",
+      "refactor_id": "REFID",
+      "stats": {
+        "high": 2,
+        "low": 0,
+        "medium": 0
+      },
+      "type": "rename"
+    },
+    "helper": {
+      "created_at": 0,
+      "edits": [
+        {
+          "column": 5,
+          "confidence": "high",
+          "file": "REPO/app.py",
+          "line": 14,
+          "new": "renamed_helper",
+          "old": "helper",
+          "site": "definition"
+        },
+        {
+          "column": 12,
+          "confidence": "high",
+          "file": "REPO/app.py",
+          "line": 19,
+          "new": "renamed_helper",
+          "old": "helper",
+          "site": "call"
+        }
+      ],
+      "new_name": "renamed_helper",
+      "old_name": "helper",
+      "qualified_name": "/home/isaias/pessoal/meu-token-killer/codegraph-rust/crates/codegraph-graph/tests/fixtures/refactor/rename/repo/app.py::helper",
+      "refactor_id": "REFID",
+      "stats": {
+        "high": 2,
+        "low": 0,
+        "medium": 0
+      },
+      "type": "rename"
+    },
+    "lib.ts::helper": {
+      "created_at": 0,
+      "edits": [
+        {
+          "column": 10,
+          "confidence": "high",
+          "file": "REPO/consumer.ts",
+          "line": 2,
+          "new": "ts_helper",
+          "old": "helper",
+          "site": "import"
+        },
+        {
+          "column": 10,
+          "confidence": "high",
+          "file": "REPO/index.ts",
+          "line": 2,
+          "new": "ts_helper",
+          "old": "helper",
+          "site": "export"
+        },
+        {
+          "column": 17,
+          "confidence": "high",
+          "file": "REPO/lib.ts",
+          "line": 2,
+          "new": "ts_helper",
+          "old": "helper",
+          "site": "definition"
+        }
+      ],
+      "new_name": "ts_helper",
+      "old_name": "lib.ts::helper",
+      "qualified_name": "/home/isaias/pessoal/meu-token-killer/codegraph-rust/crates/codegraph-graph/tests/fixtures/refactor/rename/repo/lib.ts::helper",
+      "refactor_id": "REFID",
+      "stats": {
+        "high": 3,
+        "low": 0,
+        "medium": 0
+      },
+      "type": "rename"
+    },
+    "live": {
+      "created_at": 0,
+      "edits": [
+        {
+          "column": 17,
+          "confidence": "high",
+          "file": "REPO/web.ts",
+          "line": 2,
+          "new": "stay_live",
+          "old": "live",
+          "site": "definition"
+        },
+        {
+          "column": 10,
+          "confidence": "high",
+          "file": "REPO/web.ts",
+          "line": 11,
+          "new": "stay_live",
+          "old": "live",
+          "site": "reference"
+        }
+      ],
+      "new_name": "stay_live",
+      "old_name": "live",
+      "qualified_name": "/home/isaias/pessoal/meu-token-killer/codegraph-rust/crates/codegraph-graph/tests/fixtures/refactor/rename/repo/web.ts::live",
+      "refactor_id": "REFID",
+      "stats": {
+        "high": 2,
+        "low": 0,
+        "medium": 0
+      },
+      "type": "rename"
+    },
+    "localCount": null,
+    "used": {
+      "created_at": 0,
+      "edits": [
+        {
+          "column": 5,
+          "confidence": "high",
+          "file": "REPO/app.py",
+          "line": 18,
+          "new": "used_fn",
+          "old": "used",
+          "site": "definition"
+        },
+        {
+          "column": 23,
+          "confidence": "high",
+          "file": "REPO/app.py",
+          "line": 23,
+          "new": "used_fn",
+          "old": "used",
+          "site": "call"
+        }
+      ],
+      "new_name": "used_fn",
+      "old_name": "used",
+      "qualified_name": "/home/isaias/pessoal/meu-token-killer/codegraph-rust/crates/codegraph-graph/tests/fixtures/refactor/rename/repo/app.py::used",
+      "refactor_id": "REFID",
+      "stats": {
+        "high": 2,
+        "low": 0,
+        "medium": 0
+      },
+      "type": "rename"
+    },
+    "util_helper": null
+  }
+}

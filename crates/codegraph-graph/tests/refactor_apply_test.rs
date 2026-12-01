@@ -4,6 +4,7 @@
 use codegraph_graph::refactor::{PendingRefactor, open_pending, save_pending};
 use rusqlite::Connection;
 use serde_json::json;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use tempfile::TempDir;
 
@@ -115,7 +116,8 @@ fn apply_writes_the_files_and_consumes_the_preview() {
     let result = apply(&repo, "success1", false, 25).unwrap();
     assert_eq!(result.status, "ok");
     assert_eq!(result.applied, 1);
-    assert_eq!(result.diffs.len(), 0);
+    assert_eq!(result.edits_applied, 1);
+    assert_eq!(result.diffs, None);
     assert_eq!(result.files_modified, vec![target.clone()]);
     assert!(result.dry_run.is_none());
 
@@ -149,11 +151,12 @@ fn dry_run_returns_diff_without_writing_and_keeps_the_preview() {
     let result = apply(&repo, "dryrun1", true, 25).unwrap();
     assert_eq!(result.status, "ok");
     assert_eq!(result.dry_run, Some(true));
-    assert_eq!(result.applied, 1);
+    assert_eq!(result.applied, 0);
+    assert_eq!(result.edits_applied, 1);
     assert_eq!(result.files_modified.len(), 0, "nothing written yet");
-    assert_eq!(result.would_modify, vec![target.clone()]);
-    assert_eq!(result.diffs.len(), 1);
-    let diff = &result.diffs[0];
+    assert_eq!(result.would_modify, Some(vec![target.clone()]));
+    assert_eq!(result.diffs.as_ref().map(|d| d.len()), Some(1));
+    let diff = result.diffs.as_ref().unwrap().values().next().unwrap();
     assert!(diff.contains("-def old_func():"));
     assert!(diff.contains("+def new_func():"));
     assert_eq!(std::fs::read_to_string(&target).unwrap(), original);
@@ -183,9 +186,10 @@ fn dry_run_with_no_edits() {
     let result = apply(&repo, "dryrun-empty", true, 25).unwrap();
     assert_eq!(result.status, "ok");
     assert_eq!(result.dry_run, Some(true));
-    assert_eq!(result.would_modify.len(), 0);
-    assert_eq!(result.diffs.len(), 0);
+    assert_eq!(result.would_modify, Some(Vec::new()));
+    assert_eq!(result.diffs, Some(BTreeMap::new()));
     assert_eq!(result.applied, 0);
+    assert_eq!(result.edits_applied, 0);
 }
 
 #[test]
@@ -422,7 +426,10 @@ fn diff_text_matches_difflib_byte_for_byte() {
     let expected = format!(
         "--- a/{target}\n+++ b/{target}\n@@ -1,2 +1,2 @@\n-def old_func():\n+def new_func():\n     pass\n"
     );
-    assert_eq!(result.diffs[0], expected);
+    assert_eq!(
+        result.diffs.as_ref().unwrap().values().next().unwrap(),
+        &expected
+    );
 }
 
 #[test]
@@ -445,11 +452,14 @@ fn multi_hunk_diff_groups_far_apart_changes() {
         now(),
     );
     let result = apply(&repo, "multi", true, 25).unwrap();
-    assert_eq!(result.diffs.len(), 1);
+    assert_eq!(result.diffs.as_ref().map(|d| d.len()), Some(1));
     let expected = format!(
         "--- a/{target}\n+++ b/{target}\n@@ -1,4 +1,4 @@\n-def old_func():\n+def new_func():\n # filler 2\n # filler 3\n # filler 4\n@@ -9,4 +9,4 @@\n # filler 9\n # filler 10\n # filler 11\n-old_func(2)\n+new_func(2)\n"
     );
-    assert_eq!(result.diffs[0], expected);
+    assert_eq!(
+        result.diffs.as_ref().unwrap().values().next().unwrap(),
+        &expected
+    );
 }
 
 #[test]
@@ -467,14 +477,17 @@ fn max_diff_files_cuts_only_the_diffs() {
     );
     let result = apply(&repo, "cap", true, 1).unwrap();
     assert_eq!(result.status, "ok");
-    assert_eq!(result.diffs.len(), 1);
+    assert_eq!(result.diffs.as_ref().map(|d| d.len()), Some(1));
     assert!(result.truncated);
-    assert_eq!(result.applied, 2, "the edits are not cut");
-    assert_eq!(result.would_modify.len(), 2);
+    assert_eq!(result.edits_applied, 2, "the edits are not cut");
+    assert_eq!(
+        result.would_modify,
+        Some(vec![file_a.clone(), file_b.clone()])
+    );
 
     // Under the cap nothing is truncated.
     let result = apply(&repo, "cap", true, 25).unwrap();
-    assert_eq!(result.diffs.len(), 2);
+    assert_eq!(result.diffs.as_ref().map(|d| d.len()), Some(2));
     assert!(!result.truncated);
 
     // Nothing changed on disk: dry run never writes.
@@ -487,7 +500,7 @@ fn max_diff_files_cuts_only_the_diffs() {
     // The cap also holds on the real write path (no diffs are returned there).
     let result = apply(&repo, "cap", false, 1).unwrap();
     assert_eq!(result.applied, 2);
-    assert_eq!(result.diffs.len(), 0);
+    assert_eq!(result.diffs, None);
     assert_eq!(result.files_modified.len(), 2);
 }
 

@@ -1,53 +1,53 @@
 {
   "dead_code": [
     {
-      "file": "/tmp/crg-refactor-pigs11ks/repo/Widget.java",
-      "file_path": "/tmp/crg-refactor-pigs11ks/repo/Widget.java",
+      "file": "/tmp/crg-refactor-corpus/repo/Widget.java",
+      "file_path": "/tmp/crg-refactor-corpus/repo/Widget.java",
       "kind": "Class",
       "language": "java",
       "line": 4,
       "name": "Widget",
-      "qualified_name": "/tmp/crg-refactor-pigs11ks/repo/Widget.java::Widget",
+      "qualified_name": "/tmp/crg-refactor-corpus/repo/Widget.java::Widget",
       "relative_path": "Widget.java"
     },
     {
-      "file": "/tmp/crg-refactor-pigs11ks/repo/Widget.java",
-      "file_path": "/tmp/crg-refactor-pigs11ks/repo/Widget.java",
+      "file": "/tmp/crg-refactor-corpus/repo/Widget.java",
+      "file_path": "/tmp/crg-refactor-corpus/repo/Widget.java",
       "kind": "Function",
       "language": "java",
       "line": 7,
       "name": "unusedHelper",
-      "qualified_name": "/tmp/crg-refactor-pigs11ks/repo/Widget.java::Widget.unusedHelper",
+      "qualified_name": "/tmp/crg-refactor-corpus/repo/Widget.java::Widget.unusedHelper",
       "relative_path": "Widget.java"
     },
     {
-      "file": "/tmp/crg-refactor-pigs11ks/repo/app.py",
-      "file_path": "/tmp/crg-refactor-pigs11ks/repo/app.py",
+      "file": "/tmp/crg-refactor-corpus/repo/app.py",
+      "file_path": "/tmp/crg-refactor-corpus/repo/app.py",
       "kind": "Function",
       "language": "python",
       "line": 17,
       "name": "dead_func",
-      "qualified_name": "/tmp/crg-refactor-pigs11ks/repo/app.py::dead_func",
+      "qualified_name": "/tmp/crg-refactor-corpus/repo/app.py::dead_func",
       "relative_path": "app.py"
     },
     {
-      "file": "/tmp/crg-refactor-pigs11ks/repo/web.ts",
-      "file_path": "/tmp/crg-refactor-pigs11ks/repo/web.ts",
+      "file": "/tmp/crg-refactor-corpus/repo/web.ts",
+      "file_path": "/tmp/crg-refactor-corpus/repo/web.ts",
       "kind": "Function",
       "language": "typescript",
       "line": 5,
       "name": "deadTs",
-      "qualified_name": "/tmp/crg-refactor-pigs11ks/repo/web.ts::deadTs",
+      "qualified_name": "/tmp/crg-refactor-corpus/repo/web.ts::deadTs",
       "relative_path": "web.ts"
     },
     {
-      "file": "/tmp/crg-refactor-pigs11ks/repo/web.ts",
-      "file_path": "/tmp/crg-refactor-pigs11ks/repo/web.ts",
+      "file": "/tmp/crg-refactor-corpus/repo/web.ts",
+      "file_path": "/tmp/crg-refactor-corpus/repo/web.ts",
       "kind": "Function",
       "language": "typescript",
       "line": 6,
       "name": "entry",
-      "qualified_name": "/tmp/crg-refactor-pigs11ks/repo/web.ts::entry",
+      "qualified_name": "/tmp/crg-refactor-corpus/repo/web.ts::entry",
       "relative_path": "web.ts"
     }
   ],
@@ -56,7 +56,7 @@
       "description": "Remove unused class 'Widget'",
       "rationale": "No callers, no test references, no importers, not an entry point.",
       "symbols": [
-        "/tmp/crg-refactor-pigs11ks/repo/Widget.java::Widget"
+        "/tmp/crg-refactor-corpus/repo/Widget.java::Widget"
       ],
       "type": "remove"
     },
@@ -64,7 +64,7 @@
       "description": "Remove unused function 'unusedHelper'",
       "rationale": "No callers, no test references, no importers, not an entry point.",
       "symbols": [
-        "/tmp/crg-refactor-pigs11ks/repo/Widget.java::Widget.unusedHelper"
+        "/tmp/crg-refactor-corpus/repo/Widget.java::Widget.unusedHelper"
       ],
       "type": "remove"
     },
@@ -72,7 +72,7 @@
       "description": "Remove unused function 'dead_func'",
       "rationale": "No callers, no test references, no importers, not an entry point.",
       "symbols": [
-        "/tmp/crg-refactor-pigs11ks/repo/app.py::dead_func"
+        "/tmp/crg-refactor-corpus/repo/app.py::dead_func"
       ],
       "type": "remove"
     },
@@ -80,7 +80,7 @@
       "description": "Remove unused function 'deadTs'",
       "rationale": "No callers, no test references, no importers, not an entry point.",
       "symbols": [
-        "/tmp/crg-refactor-pigs11ks/repo/web.ts::deadTs"
+        "/tmp/crg-refactor-corpus/repo/web.ts::deadTs"
       ],
       "type": "remove"
     },
@@ -88,7 +88,7 @@
       "description": "Remove unused function 'entry'",
       "rationale": "No callers, no test references, no importers, not an entry point.",
       "symbols": [
-        "/tmp/crg-refactor-pigs11ks/repo/web.ts::entry"
+        "/tmp/crg-refactor-corpus/repo/web.ts::entry"
       ],
       "type": "remove"
     }
