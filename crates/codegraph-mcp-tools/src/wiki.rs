@@ -1,10 +1,12 @@
 // ABOUTME: Markdown wiki pages rendered from the community structure, byte-identical to code-review-graph's.
 // ABOUTME: Port of wiki.py: md_cell, slugify and one page per community (overview, members, flows, dependencies).
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use codegraph_graph::analysis::sanitize_name;
 use codegraph_graph::graph_query::{CommunityRow, GraphQuery};
+use serde::Serialize;
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 use std::sync::LazyLock;
 use unicode_normalization::UnicodeNormalization;
 
@@ -243,6 +245,96 @@ pub async fn community_page(query: &GraphQuery, community: &CommunityRow) -> Res
         Err(e) => return Err(e),
     }
     Ok(lines.join("\n"))
+}
+
+/// What `generate_wiki` did to the wiki directory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct WikiReport {
+    pub pages_generated: usize,
+    pub pages_updated: usize,
+    pub pages_unchanged: usize,
+}
+
+/// Writes `content` unless the file already holds it (and `force` is off); returns whether the
+/// file existed before, or `None` when it was left alone.
+fn write_page(path: &Path, content: &str, force: bool) -> Result<Option<bool>> {
+    let existed = path.exists();
+    if existed && !force {
+        let current = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+        if String::from_utf8_lossy(&current) == content {
+            return Ok(None);
+        }
+    }
+    std::fs::write(path, content).with_context(|| format!("writing {}", path.display()))?;
+    Ok(Some(existed))
+}
+
+/// Port of `generate_wiki`: one page per community plus `index.md`, rewriting only pages whose
+/// content changed unless `force`. Colliding slugs get `-2`, `-3`, ... in community order.
+pub async fn generate_wiki(query: &GraphQuery, wiki_dir: &Path, force: bool) -> Result<WikiReport> {
+    std::fs::create_dir_all(wiki_dir)
+        .with_context(|| format!("creating {}", wiki_dir.display()))?;
+    let communities = query.list_communities("size", 0).await?;
+    let mut report = WikiReport {
+        pages_generated: 0,
+        pages_updated: 0,
+        pages_unchanged: 0,
+    };
+    let mut entries: Vec<(String, String, i64)> = Vec::new();
+    let mut used: HashSet<String> = HashSet::new();
+    for community in &communities {
+        let base = slugify(&community.name);
+        let mut slug = base.clone();
+        let mut suffix = 2;
+        while used.contains(&slug) {
+            slug = format!("{base}-{suffix}");
+            suffix += 1;
+        }
+        used.insert(slug.clone());
+        let content = community_page(query, community).await?;
+        match write_page(&wiki_dir.join(format!("{slug}.md")), &content, force)? {
+            None => report.pages_unchanged += 1,
+            Some(true) => report.pages_updated += 1,
+            Some(false) => report.pages_generated += 1,
+        }
+        entries.push((slug, community.name.clone(), community.size));
+    }
+
+    let mut index: Vec<String> = vec![
+        "# Code Wiki".into(),
+        String::new(),
+        "Auto-generated documentation from the code knowledge graph community structure.".into(),
+        String::new(),
+        format!("**Total communities**: {}", communities.len()),
+        String::new(),
+        "## Communities".into(),
+        String::new(),
+        "| Community | Size | Link |".into(),
+        "|-----------|------|------|".into(),
+    ];
+    entries.sort_by(|a, b| a.1.cmp(&b.1));
+    for (slug, name, size) in &entries {
+        index.push(format!(
+            "| {} | {size} | [{slug}.md]({slug}.md) |",
+            md_cell(name)
+        ));
+    }
+    index.push(String::new());
+    let index = index.join("\n");
+    let index_path = wiki_dir.join("index.md");
+    // CRG counts a forced index rewrite as generated, whether or not the file existed.
+    if force {
+        std::fs::write(&index_path, &index)
+            .with_context(|| format!("writing {}", index_path.display()))?;
+        report.pages_generated += 1;
+    } else {
+        match write_page(&index_path, &index, false)? {
+            None => report.pages_unchanged += 1,
+            Some(true) => report.pages_updated += 1,
+            Some(false) => report.pages_generated += 1,
+        }
+    }
+    Ok(report)
 }
 
 #[cfg(test)]

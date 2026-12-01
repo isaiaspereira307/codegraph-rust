@@ -25,6 +25,7 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/isaiaspereira307/codegraph-rust"
 
 [workspace.dependencies]
+unicode-normalization = "0.1"
 fastrand = "2.5.0"
 governor = { version = "0.10.4" }
 lazy_static = "1.5.1"

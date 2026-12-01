@@ -41,6 +41,7 @@ that ID to the other tools:
 | One community, optionally with member nodes | `get_community` | `community_id` or `community_name`, `include_members` |
 | Communities and the coupling between them | `get_architecture_overview` | `detail_level`, `max_results` |
 | Repositories registered in the multi-repo registry | `list_repos` | none |
+| Markdown wiki of the communities, written to `.code-review-graph/wiki/` | `generate_wiki` | `force` |
 | Search entities across registered repos (needs `codegraph register`) | `cross_repo_search` | `query`, `kind`, `limit`, `max_results`, `repos` |
 
 `edge_type` is one of `Calls`, `Imports`, `Uses`, `Extends`, `Implements`, `References`.

@@ -142,6 +142,7 @@ or over MCP.
 | Communities | `list_communities`, `get_community`, `get_architecture_overview` |
 | Insights | `get_hub_nodes`, `get_bridge_nodes`, `get_knowledge_gaps`, `get_surprising_connections`, `get_suggested_questions`, `find_complexity_hotspots`, `find_large_functions` |
 | Multi-repo | `list_repos`, `cross_repo_search` |
+| Docs | `generate_wiki` |
 
 `build_or_update_graph` is also exposed over MCP.
 

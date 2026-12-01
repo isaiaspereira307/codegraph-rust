@@ -88,6 +88,7 @@ impl GraphToolSchemas {
             Self::get_suggested_questions(),
             Self::list_repos(),
             Self::cross_repo_search(),
+            Self::generate_wiki(),
         ]
     }
 
@@ -764,6 +765,27 @@ impl GraphToolSchemas {
         }
     }
 
+    /// Schema for generate_wiki (markdown wiki from the communities)
+    pub fn generate_wiki() -> ToolSchema {
+        ToolSchema {
+            name: "generate_wiki".to_string(),
+            description: "Generate a markdown wiki from the community structure: one page per \
+                community plus an index, written to .code-review-graph/wiki/ in the project. \
+                Only pages whose content changed are rewritten unless force is true."
+                .to_string(),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "force": {
+                        "type": "boolean", "default": false,
+                        "description": "Regenerate all pages even if their content is unchanged"
+                    }
+                },
+                "required": []
+            }),
+        }
+    }
+
     /// Schema for list_repos (multi-repo registry)
     pub fn list_repos() -> ToolSchema {
         ToolSchema {
@@ -905,7 +927,7 @@ mod tests {
     #[test]
     fn test_all_schemas_valid() {
         let schemas = GraphToolSchemas::all();
-        assert_eq!(schemas.len(), 29, "Should have exactly 29 tool schemas");
+        assert_eq!(schemas.len(), 30, "Should have exactly 30 tool schemas");
 
         for schema in schemas {
             assert!(!schema.name.is_empty(), "Schema name should not be empty");
@@ -933,7 +955,7 @@ mod tests {
     #[test]
     fn test_tool_names() {
         let names = GraphToolSchemas::tool_names();
-        assert_eq!(names.len(), 29);
+        assert_eq!(names.len(), 30);
         for flow_tool in [
             "list_flows",
             "get_flow",

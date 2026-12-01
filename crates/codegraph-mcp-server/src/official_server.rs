@@ -347,6 +347,13 @@ pub struct SurprisingRequest {
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
+pub struct GenerateWikiRequest {
+    /// Regenerate all pages even if their content is unchanged (default false)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub force: Option<bool>,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
 pub struct CrossRepoSearchRequest {
     /// Search string to match against node names
     pub query: String,
@@ -562,6 +569,16 @@ impl CodeGraphMCPServer {
     async fn get_suggested_questions(&self) -> Result<CallToolResult, McpError> {
         self.call_tool("get_suggested_questions", &serde_json::json!({}))
             .await
+    }
+
+    #[tool(
+        description = "Generate a markdown wiki from the community structure: one page per community plus an index, written to .code-review-graph/wiki/ in the project. Only changed pages are rewritten unless force is true."
+    )]
+    async fn generate_wiki(
+        &self,
+        params: Parameters<GenerateWikiRequest>,
+    ) -> Result<CallToolResult, McpError> {
+        self.call_tool("generate_wiki", &params.0).await
     }
 
     #[tool(

@@ -23,7 +23,7 @@ parking_lot = { workspace = true }
 async-trait = { workspace = true }
 lru = { workspace = true }
 tokio = { workspace = true }
-unicode-normalization = "0.1"
+unicode-normalization = { workspace = true }
 regex = { workspace = true }
 rusqlite = { workspace = true }
 

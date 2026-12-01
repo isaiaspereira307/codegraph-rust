@@ -15,6 +15,7 @@ const UNCACHED_TOOLS: &[&str] = &[
     "get_affected_flows",
     "list_repos",
     "cross_repo_search",
+    "generate_wiki",
 ];
 
 /// `, showing N of M` when a list was cut.
@@ -420,6 +421,7 @@ impl GraphToolExecutor {
                 "get_hub_nodes" => self.execute_get_hub_nodes(parameters.clone()).await?,
                 "get_bridge_nodes" => self.execute_get_bridge_nodes(parameters.clone()).await?,
                 "get_knowledge_gaps" => self.execute_get_knowledge_gaps(parameters.clone()).await?,
+                "generate_wiki" => self.execute_generate_wiki(parameters.clone()).await?,
                 "list_repos" => self.execute_list_repos().await?,
                 "cross_repo_search" => self.execute_cross_repo_search(parameters.clone()).await?,
                 "get_suggested_questions" => self.execute_get_suggested_questions().await?,
@@ -1101,6 +1103,36 @@ impl GraphToolExecutor {
         }))
     }
 
+    /// Execute generate_wiki - writes `<project>/.code-review-graph/wiki`, so never cached
+    async fn execute_generate_wiki(&self, params: JsonValue) -> Result<JsonValue> {
+        let force = params["force"].as_bool().unwrap_or(false);
+        let wiki_dir = self
+            .graph_query
+            .store()
+            .root()
+            .join(".code-review-graph")
+            .join("wiki");
+        let report = crate::wiki::generate_wiki(&self.graph_query, &wiki_dir, force)
+            .await
+            .map_err(|e| McpError::Protocol(format!("generate_wiki failed: {e:#}")))?;
+        let total = report.pages_generated + report.pages_updated + report.pages_unchanged;
+        Ok(json!({
+            "tool": "generate_wiki",
+            "parameters": { "force": force },
+            "result": {
+                "status": "ok",
+                "summary": format!(
+                    "Wiki generated: {} new, {} updated, {} unchanged ({} total pages)",
+                    report.pages_generated, report.pages_updated, report.pages_unchanged, total
+                ),
+                "wiki_dir": wiki_dir.display().to_string(),
+                "pages_generated": report.pages_generated,
+                "pages_updated": report.pages_updated,
+                "pages_unchanged": report.pages_unchanged,
+            }
+        }))
+    }
+
     /// Execute list_repos - the multi-repo registry, re-read on every call
     async fn execute_list_repos(&self) -> Result<JsonValue> {
         let repos = crate::registry::Registry::load().list();
@@ -1600,13 +1632,13 @@ mod tests {
     #[test]
     fn test_tool_schemas_available() {
         let schemas = GraphToolExecutor::get_tool_schemas();
-        assert_eq!(schemas.len(), 29);
+        assert_eq!(schemas.len(), 30);
     }
 
     #[test]
     fn test_tool_names() {
         let names = GraphToolExecutor::get_tool_names();
-        assert_eq!(names.len(), 29);
+        assert_eq!(names.len(), 30);
         assert!(names.contains(&"get_review_context".to_string()));
         assert!(names.contains(&"detect_changes".to_string()));
         assert!(names.contains(&"get_impact_radius".to_string()));
@@ -1619,6 +1651,7 @@ mod tests {
         assert!(names.contains(&"find_complexity_hotspots".to_string()));
         assert!(names.contains(&"list_repos".to_string()));
         assert!(names.contains(&"cross_repo_search".to_string()));
+        assert!(names.contains(&"generate_wiki".to_string()));
     }
 
     /// Run `f` with `CRG_HOME` pointing at `home`, holding the shared env lock.
@@ -1641,6 +1674,7 @@ mod tests {
     fn registry_tools_are_never_cached() {
         assert!(is_uncached("list_repos"));
         assert!(is_uncached("cross_repo_search"));
+        assert!(is_uncached("generate_wiki"));
     }
 
     #[test]

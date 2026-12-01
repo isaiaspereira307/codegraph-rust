@@ -213,6 +213,9 @@ enum Commands {
     #[command(about = "Generate an interactive HTML graph visualisation")]
     Visualize(codegraph_mcp_server::visualize::VisualizeArgs),
 
+    #[command(about = "Generate a markdown wiki from the community structure")]
+    Wiki(codegraph_mcp_server::wiki_cli::WikiArgs),
+
     #[command(about = "List transitive dependents of nodes or files")]
     Impact {
         #[arg(long, value_delimiter = ',', help = "Node ids, comma separated")]
@@ -734,6 +737,10 @@ fn main() -> Result<()> {
             .try_init();
         std::process::exit(codegraph_mcp_server::visualize::run(args));
     }
+    if let Commands::Wiki(ref args) = cli.command {
+        // Reads the graph file directly; needs no provider configuration.
+        std::process::exit(codegraph_mcp_server::wiki_cli::run(args));
+    }
     if let Some(action) = quick_tool_call(&cli.command) {
         // SAFETY: No async runtime or application threads have been started yet.
         return unsafe { tool_cli::run(&action, cli.verbose, cli.config.as_deref()) };
@@ -884,6 +891,7 @@ async fn run_cli(cli: Cli) -> Result<()> {
         | Commands::DetectChanges { .. }
         | Commands::PrReport { .. }
         | Commands::Visualize(_)
+        | Commands::Wiki(_)
         | Commands::GraphStatus { .. }
         | Commands::Impact { .. }
         | Commands::Query { .. }

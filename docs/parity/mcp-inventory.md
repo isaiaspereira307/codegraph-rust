@@ -10,7 +10,7 @@ Reprodução:
 ```bash
 git -C ../code-review-graph show bbdda4b:code_review_graph/main.py \
   | grep -oE '^(async )?def [a-z_]+_tool' | sed 's/.*def //' | sort
-codegraph tool list   # 29 ferramentas do executor; build_or_update_graph só no MCP
+codegraph tool list   # 30 ferramentas do executor; build_or_update_graph só no MCP
 ```
 
 ## Com equivalente (23 de 30)
@@ -47,7 +47,7 @@ codegraph tool list   # 29 ferramentas do executor; build_or_update_graph só no
 |---|---|---|
 | `refactor_tool` | refactor/rename com preview não portado | Fase 5 (adiado) |
 | `apply_refactor_tool` | idem | Fase 5 (adiado) |
-| `generate_wiki_tool` | wiki não portada | Fase 5 (adiado) |
+| `generate_wiki_tool` | `generate_wiki` | escreve `.code-review-graph/wiki`; sem cache |
 | `get_wiki_page_tool` | idem | Fase 5 (adiado) |
 | `get_docs_section_tool` | idem | Fase 5 (adiado) |
 | `embed_graph_tool` | embeddings removidos por desenho (Fase 0) | fora do escopo (decidido 2026-12-01) |

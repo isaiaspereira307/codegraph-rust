@@ -30,6 +30,7 @@ the server side.
 | "Which flows does this change reach?" | `get_affected_flows` |
 | "How is the code clustered?" | `list_communities`, `get_community` |
 | "How coupled are the modules?" | `get_architecture_overview` |
+| "Write a markdown wiki of the code clusters" | `generate_wiki` |
 | "Which repositories are registered, and where does a symbol appear across them?" | `list_repos`, `cross_repo_search` |
 | "Where should review focus?" | `find_complexity_hotspots` |
 

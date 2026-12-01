@@ -16,6 +16,7 @@ pub mod skills;
 pub mod tool_cli;
 pub mod uninstall;
 pub mod visualize;
+pub mod wiki_cli;
 
 pub use codegraph_mcp_core::analysis::AnalysisType;
 #[cfg(feature = "server-http")]
