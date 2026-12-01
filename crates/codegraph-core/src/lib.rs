@@ -14,6 +14,7 @@ pub mod performance_config;
 pub mod performance_monitor;
 pub mod propagation;
 pub mod shared;
+pub mod test_detection;
 pub mod traits;
 pub mod types;
 pub mod versioning;
