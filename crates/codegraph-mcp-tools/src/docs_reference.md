@@ -41,14 +41,14 @@ Visualization and exports: codegraph visualize . [--serve] writes graph.html und
 </section>
 
 <section name="legal">
-Dual licensed MIT OR Apache-2.0 (LICENSE-MIT, LICENSE-APACHE). Indexing and review run locally; no telemetry, no LLM, no embedding provider and no network access. Database: .code-review-graph/graph.db (SQLite, code-review-graph v15 schema, readable by code-review-graph itself). The visualization bundles D3 (ISC) and the HTML template (MIT); notices in assets/visualize/.
+Dual licensed MIT OR Apache-2.0 (LICENSE-MIT, LICENSE-APACHE). Indexing and review run locally; no telemetry, no LLM, no embedding provider and no network access. Database: .code-review-graph/graph.db (SQLite, code-review-graph v15 schema, readable by code-review-graph itself). The visualization bundles D3 (ISC) and the HTML template (MIT); notices in crates/codegraph-mcp-server/assets/visualize/.
 </section>
 
 <section name="watch">
 codegraph start stdio --watch serves MCP and re-indexes changed files as you save them.
 codegraph daemon manages the background watcher for automatic re-indexing; codegraph daemon --help lists start, stop and status.
 codegraph hooks install adds project-local harness hooks (Claude, Codex or both) that put graph guidance beside search and read; user-level settings are never touched.
-codegraph hooks git adds an opt-in marked post-commit block that runs codegraph update --skip-flows in the background; nothing is installed unless you run it.
+codegraph hooks git install adds an opt-in marked post-commit block that runs codegraph update --skip-flows in the background; nothing is installed unless you run it.
 codegraph uninstall . removes the hooks, instruction blocks, skills and MCP entries (--purge-index also deletes the graph).
 </section>
 
