@@ -483,4 +483,19 @@ impl GraphQuery {
             })
             .await
     }
+
+    pub async fn apply_refactor(
+        &self,
+        refactor_id: String,
+        dry_run: bool,
+        max_diff_files: i64,
+    ) -> anyhow::Result<crate::refactor::ApplyResult> {
+        let root = self.store.root().to_path_buf();
+        // The apply reads refactors.db and writes repository files, never the
+        // graph database, so it runs off the blocking pool by itself.
+        tokio::task::spawn_blocking(move || {
+            crate::refactor::apply_refactor(&root, &refactor_id, dry_run, max_diff_files)
+        })
+        .await?
+    }
 }

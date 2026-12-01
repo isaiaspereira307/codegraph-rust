@@ -124,7 +124,7 @@ fn is_word_char(c: char) -> bool {
 /// boundary rules mirror `_ident_pattern`: a side of the match is checked
 /// against `[\w$]` only when the corresponding end of *name* is itself a word
 /// character.
-fn word_match_cols(text: &str, name: &str, from_char: usize) -> Vec<(usize, usize)> {
+pub(crate) fn word_match_cols(text: &str, name: &str, from_char: usize) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     let Some(first) = name.chars().next() else {
         return out;
