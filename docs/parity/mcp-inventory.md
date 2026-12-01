@@ -50,7 +50,7 @@ codegraph tool list   # 27 ferramentas do executor; build_or_update_graph só no
 | `generate_wiki_tool` | wiki não portada | Fase 5 (adiado) |
 | `get_wiki_page_tool` | idem | Fase 5 (adiado) |
 | `get_docs_section_tool` | idem | Fase 5 (adiado) |
-| `embed_graph_tool` | embeddings removidos por desenho (Fase 0) | Fase 5, só se FTS5 for insuficiente |
+| `embed_graph_tool` | embeddings removidos por desenho (Fase 0) | fora do escopo (decidido 2026-12-01) |
 | `run_postprocess_tool` | o pós-processo roda no `finalize` de todo `build`/`update`; níveis por `--skip-flows`/`--skip-postprocess` ou `CODEGRAPH_POSTPROCESS` | sem plano: `build_or_update_graph` cobre |
 
 Nota (2026-11-30): `visualize` não entra na contagem. No CRG ele é só um subcomando da CLI

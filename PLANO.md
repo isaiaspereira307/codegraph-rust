@@ -500,8 +500,6 @@ Fica para depois (vários itens foram fechados na P1; ver a seção P1):
   diagnostica (8 verificações, `--json`, exit 1 com `fail`). Fica para depois: as demais
   plataformas do CRG (`skills.py:PLATFORMS`: cursor, windsurf, zed, continue, opencode,
   gemini-cli, qwen, kiro, copilot…), skills para o Codex e instalação global.
-- Embeddings opcionais (feature desligada por padrão) via ONNX local, se a busca FTS5 se
-  mostrar insuficiente.
 - ✅ Distribuição: release com binários (Linux/macOS), Homebrew, GitHub Action
   equivalente ao `action.yml` do CRG (ver Próximos passos, item 3; falta cortar o primeiro release).
 - ✅ `README.md` reescrito e `install-codegraph.sh` simplificado (as 3 variantes saíram); os guias legados de `docs/` ganharam aviso e seguem pendentes de reescrita. O renomear do binário/crates foi cancelado (Decisão 2).
@@ -582,7 +580,7 @@ Em ordem; cada item ganha plano próprio em `docs/superpowers/plans/`:
    `codegraph.rs`).
 
 Adiado ("por ora não"): demais itens da Fase 5 (refactor, multi-repo, wiki,
-plataformas extras, embeddings; a visualização saiu em 2026-11-30). As linguagens restantes e a paridade de risco entraram na P1.
+plataformas extras; a visualização saiu em 2026-11-30). As linguagens restantes e a paridade de risco entraram na P1.
 
 ## P1 — Paridade e qualidade ✅ (2026-11-25 a 2026-11-27)
 
