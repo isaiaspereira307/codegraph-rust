@@ -474,7 +474,11 @@ Fica para depois (vários itens foram fechados na P1; ver a seção P1):
 ## Fase 5 — Produto e extras
 
 - `refactor` / `apply_refactor` (rename com preview; `refactor.py`).
-- Multi-repo: `register`, `unregister`, `repos`, `list_repos`, `cross_repo_search`.
+- ✅ Multi-repo (plano `docs/superpowers/plans/2026-12-01-fase5-multi-repo.md`, commits
+  `862a953..8cd2c3a e o commit das ferramentas MCP`): registro `$CRG_HOME/registry.json` (senão `~/.code-review-graph/registry.json`,
+  compartilhado com o CRG), comandos `register`/`unregister`/`repos` e ferramentas `list_repos` e
+  `cross_repo_search` (busca FTS por repositório, intercalada por rank). Fica para depois:
+  `serve --multi-repo`/`repo_root` por chamada, `set_data_dir`/`--data-dir` no `register`.
 - Wiki: `generate_wiki`, `get_wiki_page`, `get_docs_section` (sem LLM por padrão).
 - ✅ Visualização HTML e exports (plano `docs/superpowers/plans/2026-11-30-fase5-visualizacao.md`,
   7 tasks, commits `b9a23dc`..`docs: close Fase 5 visualization`; ledger
@@ -611,7 +615,7 @@ Entregue:
   pontes, lacunas, surpresas); `insights.rs` dividido; `GraphQuery::get_hub_nodes` legado removido.
 - Escala medida a 12k/25k/50k nós (`docs/parity/scale.md`). Herança no `AnalysisGraph` medida e
   recusada; `OVERRIDES` descartado (o CRG não emite): `docs/parity/analysis-heritage.md`.
-- Inventário MCP: 21 das 31 ferramentas do CRG com equivalente, 10 ausentes (Fase 5 ou removidas
+- Inventário MCP: 23 das 31 ferramentas do CRG com equivalente, 8 ausentes (Fase 5 ou removidas
   por desenho), 7 só no Rust (`docs/parity/mcp-inventory.md`).
 
 Alvos não atingidos (medidos e documentados, sem plano):

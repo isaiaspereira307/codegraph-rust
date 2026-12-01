@@ -5,13 +5,16 @@ use crate::git_changes::changed_files;
 use crate::review::{ReviewOptions, build_review, churn_counts, minimal_view};
 use std::path::PathBuf;
 
-/// Tools whose answer depends on the git work tree, which the database change marker
-/// (`GraphQuery::change_marker`, part of every cache key) does not track.
+/// Tools whose answer depends on state the database change marker
+/// (`GraphQuery::change_marker`, part of every cache key) does not track: the git work tree,
+/// or the multi-repo registry file and the other repositories' databases.
 const UNCACHED_TOOLS: &[&str] = &[
     "detect_changes",
     "get_review_context",
     "get_minimal_context",
     "get_affected_flows",
+    "list_repos",
+    "cross_repo_search",
 ];
 
 /// `, showing N of M` when a list was cut.
@@ -417,6 +420,8 @@ impl GraphToolExecutor {
                 "get_hub_nodes" => self.execute_get_hub_nodes(parameters.clone()).await?,
                 "get_bridge_nodes" => self.execute_get_bridge_nodes(parameters.clone()).await?,
                 "get_knowledge_gaps" => self.execute_get_knowledge_gaps(parameters.clone()).await?,
+                "list_repos" => self.execute_list_repos().await?,
+                "cross_repo_search" => self.execute_cross_repo_search(parameters.clone()).await?,
                 "get_suggested_questions" => self.execute_get_suggested_questions().await?,
                 "get_surprising_connections" => {
                     self.execute_get_surprising_connections(parameters.clone())
@@ -1096,6 +1101,60 @@ impl GraphToolExecutor {
         }))
     }
 
+    /// Execute list_repos - the multi-repo registry, re-read on every call
+    async fn execute_list_repos(&self) -> Result<JsonValue> {
+        let repos = crate::registry::Registry::load().list();
+        Ok(json!({
+            "tool": "list_repos",
+            "parameters": {},
+            "result": {
+                "status": "ok",
+                "summary": format!("{} registered repository(ies)", repos.len()),
+                "repos": repos,
+            }
+        }))
+    }
+
+    /// Execute cross_repo_search - FTS search over every registered repository
+    async fn execute_cross_repo_search(&self, params: JsonValue) -> Result<JsonValue> {
+        let query = params["query"]
+            .as_str()
+            .ok_or_else(|| McpError::Protocol("Missing query parameter".to_string()))?
+            .to_string();
+        let kind = params["kind"].as_str().map(str::to_string);
+        let limit = params["limit"].as_i64().unwrap_or(20);
+        let max_results = params["max_results"].as_i64().unwrap_or(50);
+        if limit < 1 || max_results < 1 {
+            return Err(
+                McpError::Protocol("limit and max_results must be at least 1".to_string()).into(),
+            );
+        }
+        let repos: Option<Vec<String>> = params["repos"].as_array().map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
+        });
+        let search = crate::registry::CrossRepoParams {
+            query,
+            kind,
+            limit: limit as usize,
+            max_results: max_results as usize,
+            repos,
+        };
+        let registry = crate::registry::Registry::load();
+        let result = crate::registry::cross_repo_search(&registry, &search)
+            .await
+            .map_err(|e| McpError::Protocol(format!("cross_repo_search failed: {e:#}")))?;
+        Ok(json!({
+            "tool": "cross_repo_search",
+            "parameters": {
+                "query": search.query, "kind": search.kind, "limit": limit,
+                "max_results": max_results, "repos": search.repos,
+            },
+            "result": result,
+        }))
+    }
+
     async fn execute_get_transitive_dependencies(&self, params: JsonValue) -> Result<JsonValue> {
         let node_id = params["node_id"]
             .as_str()
@@ -1540,13 +1599,13 @@ mod tests {
     #[test]
     fn test_tool_schemas_available() {
         let schemas = GraphToolExecutor::get_tool_schemas();
-        assert_eq!(schemas.len(), 27);
+        assert_eq!(schemas.len(), 29);
     }
 
     #[test]
     fn test_tool_names() {
         let names = GraphToolExecutor::get_tool_names();
-        assert_eq!(names.len(), 27);
+        assert_eq!(names.len(), 29);
         assert!(names.contains(&"get_review_context".to_string()));
         assert!(names.contains(&"detect_changes".to_string()));
         assert!(names.contains(&"get_impact_radius".to_string()));
@@ -1557,6 +1616,83 @@ mod tests {
         assert!(names.contains(&"list_graph_stats".to_string()));
         assert!(names.contains(&"get_transitive_dependencies".to_string()));
         assert!(names.contains(&"find_complexity_hotspots".to_string()));
+        assert!(names.contains(&"list_repos".to_string()));
+        assert!(names.contains(&"cross_repo_search".to_string()));
+    }
+
+    /// Run `f` with `CRG_HOME` pointing at `home`, holding the shared env lock.
+    fn with_crg_home<T>(home: &std::path::Path, f: impl FnOnce() -> T) -> T {
+        let _g = crate::registry::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let prev = std::env::var_os("CRG_HOME");
+        // SAFETY: serialized by ENV_LOCK; no other test thread touches CRG_HOME.
+        unsafe { std::env::set_var("CRG_HOME", home) };
+        let out = f();
+        match prev {
+            Some(v) => unsafe { std::env::set_var("CRG_HOME", v) },
+            None => unsafe { std::env::remove_var("CRG_HOME") },
+        }
+        out
+    }
+
+    #[test]
+    fn registry_tools_are_never_cached() {
+        assert!(is_uncached("list_repos"));
+        assert!(is_uncached("cross_repo_search"));
+    }
+
+    #[test]
+    fn list_repos_reads_registry_each_call() {
+        use codegraph_graph::sqlite_store::SqliteGraphStore;
+        let home = tempfile::tempdir().unwrap();
+        let repo = tempfile::tempdir().unwrap();
+        std::fs::create_dir(repo.path().join(".git")).unwrap();
+        let db = tempfile::tempdir().unwrap();
+        let store = SqliteGraphStore::open(db.path()).unwrap();
+        let executor = GraphToolExecutor::with_cache(Arc::new(GraphQuery::new(store)), true, 10);
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let _g = crate::registry::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let prev = std::env::var_os("CRG_HOME");
+        // SAFETY: serialized by ENV_LOCK; no other test thread touches CRG_HOME.
+        unsafe { std::env::set_var("CRG_HOME", home.path()) };
+        let first = rt
+            .block_on(executor.execute("list_repos", json!({})))
+            .unwrap();
+        let mut reg = crate::registry::Registry::load();
+        reg.register(repo.path(), Some("one"), None).unwrap();
+        let second = rt
+            .block_on(executor.execute("list_repos", json!({})))
+            .unwrap();
+        match prev {
+            Some(v) => unsafe { std::env::set_var("CRG_HOME", v) },
+            None => unsafe { std::env::remove_var("CRG_HOME") },
+        }
+        assert_eq!(first["result"]["repos"], json!([]));
+        assert_eq!(first["result"]["status"], "ok");
+        assert_eq!(second["result"]["repos"].as_array().unwrap().len(), 1);
+        assert_eq!(second["result"]["repos"][0]["alias"], "one");
+        assert_eq!(second["result"]["summary"], "1 registered repository(ies)");
+    }
+
+    #[test]
+    fn cross_repo_search_rejects_zero_limit() {
+        use codegraph_graph::sqlite_store::SqliteGraphStore;
+        let home = tempfile::tempdir().unwrap();
+        let db = tempfile::tempdir().unwrap();
+        let store = SqliteGraphStore::open(db.path()).unwrap();
+        let executor = GraphToolExecutor::with_cache(Arc::new(GraphQuery::new(store)), false, 10);
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let res = with_crg_home(home.path(), || {
+            rt.block_on(executor.execute("cross_repo_search", json!({ "query": "x", "limit": 0 })))
+        });
+        assert!(res.is_err());
     }
 
     #[test]

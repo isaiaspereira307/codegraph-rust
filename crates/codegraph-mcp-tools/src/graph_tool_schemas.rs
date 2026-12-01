@@ -86,6 +86,8 @@ impl GraphToolSchemas {
             Self::get_knowledge_gaps(),
             Self::get_surprising_connections(),
             Self::get_suggested_questions(),
+            Self::list_repos(),
+            Self::cross_repo_search(),
         ]
     }
 
@@ -762,6 +764,55 @@ impl GraphToolSchemas {
         }
     }
 
+    /// Schema for list_repos (multi-repo registry)
+    pub fn list_repos() -> ToolSchema {
+        ToolSchema {
+            name: "list_repos".to_string(),
+            description: "List all registered repositories in the multi-repo registry \
+                ($CRG_HOME/registry.json, else ~/.code-review-graph/registry.json, shared with \
+                code-review-graph). Use the CLI 'register' command to add repos. Reads one small \
+                JSON file; no graph database and no Git."
+                .to_string(),
+            parameters: json!({ "type": "object", "properties": {}, "required": [] }),
+        }
+    }
+
+    /// Schema for cross_repo_search (search across registered repositories)
+    pub fn cross_repo_search() -> ToolSchema {
+        ToolSchema {
+            name: "cross_repo_search".to_string(),
+            description: "Search for code entities across registered repositories. Runs the \
+                full-text search on each searched repo's graph database and interleaves results \
+                by repository-local rank; equal ranks follow registry order, and up to `limit` \
+                results per searched repo may be returned. Register repos first with the CLI \
+                'register' command."
+                .to_string(),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "query": { "type": "string", "description": "Search string to match against node names" },
+                    "kind": {
+                        "type": "string",
+                        "description": "Optional filter: File, Class, Function, Type, Test, YamlPath, DocSection or JsonPath"
+                    },
+                    "limit": {
+                        "type": "integer", "minimum": 1, "default": 20,
+                        "description": "Maximum results per repo (defaults to 20)"
+                    },
+                    "max_results": {
+                        "type": "integer", "minimum": 1, "default": 50,
+                        "description": "Maximum merged results across searched repos; total reports the untruncated merged count (defaults to 50, capped at 100)"
+                    },
+                    "repos": {
+                        "type": "array", "items": { "type": "string" },
+                        "description": "Optional repo aliases or folder names to search (exact, case-sensitive; paths are not accepted). Default: every registered repo. Names matching no entry come back in `unknown`; a name matching several entries selects all of them and is listed in `ambiguous`."
+                    }
+                },
+                "required": ["query"]
+            }),
+        }
+    }
+
     /// Schema for get_suggested_questions (review prompts)
     pub fn get_suggested_questions() -> ToolSchema {
         ToolSchema {
@@ -854,7 +905,7 @@ mod tests {
     #[test]
     fn test_all_schemas_valid() {
         let schemas = GraphToolSchemas::all();
-        assert_eq!(schemas.len(), 27, "Should have exactly 27 tool schemas");
+        assert_eq!(schemas.len(), 29, "Should have exactly 29 tool schemas");
 
         for schema in schemas {
             assert!(!schema.name.is_empty(), "Schema name should not be empty");
@@ -882,7 +933,7 @@ mod tests {
     #[test]
     fn test_tool_names() {
         let names = GraphToolSchemas::tool_names();
-        assert_eq!(names.len(), 27);
+        assert_eq!(names.len(), 29);
         for flow_tool in [
             "list_flows",
             "get_flow",

@@ -10,10 +10,10 @@ Reprodução:
 ```bash
 git -C ../code-review-graph show bbdda4b:code_review_graph/main.py \
   | grep -oE '^(async )?def [a-z_]+_tool' | sed 's/.*def //' | sort
-codegraph tool list   # 27 ferramentas do executor; build_or_update_graph só no MCP
+codegraph tool list   # 29 ferramentas do executor; build_or_update_graph só no MCP
 ```
 
-## Com equivalente (21 de 31)
+## Com equivalente (23 de 31)
 
 | CRG | Rust | Nota |
 |---|---|---|
@@ -38,15 +38,15 @@ codegraph tool list   # 27 ferramentas do executor; build_or_update_graph só no
 | `get_knowledge_gaps_tool` | `get_knowledge_gaps` | |
 | `get_surprising_connections_tool` | `get_surprising_connections` | |
 | `get_suggested_questions_tool` | `get_suggested_questions` | |
+| `list_repos_tool` | `list_repos` | relê o registro a cada chamada; sem cache |
+| `cross_repo_search_tool` | `cross_repo_search` | `serve --multi-repo` e `repo_root` por chamada ficam para depois: o servidor Rust atende só o cwd |
 
-## Ausentes (10 de 31)
+## Ausentes (8 de 31)
 
 | CRG | Motivo | Onde fica |
 |---|---|---|
 | `refactor_tool` | refactor/rename com preview não portado | Fase 5 (adiado) |
 | `apply_refactor_tool` | idem | Fase 5 (adiado) |
-| `list_repos_tool` | multi-repo não portado | Fase 5 (adiado) |
-| `cross_repo_search_tool` | idem | Fase 5 (adiado) |
 | `generate_wiki_tool` | wiki não portada | Fase 5 (adiado) |
 | `get_wiki_page_tool` | idem | Fase 5 (adiado) |
 | `get_docs_section_tool` | idem | Fase 5 (adiado) |

@@ -347,6 +347,24 @@ pub struct SurprisingRequest {
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
+pub struct CrossRepoSearchRequest {
+    /// Search string to match against node names
+    pub query: String,
+    /// Optional filter: File, Class, Function, Type, Test, YamlPath, DocSection or JsonPath
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// Maximum results per repo (>= 1, default 20)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<i64>,
+    /// Maximum merged results across searched repos (>= 1, default 50, capped at 100)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_results: Option<i64>,
+    /// Repo aliases or folder names to search (exact, case-sensitive); default: every registered repo
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repos: Option<Vec<String>>,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
 pub struct HotspotRequest {
     /// Minimum cyclomatic complexity (default 5.0)
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -544,6 +562,23 @@ impl CodeGraphMCPServer {
     async fn get_suggested_questions(&self) -> Result<CallToolResult, McpError> {
         self.call_tool("get_suggested_questions", &serde_json::json!({}))
             .await
+    }
+
+    #[tool(
+        description = "List all registered repositories in the multi-repo registry (CRG_HOME/registry.json, shared with code-review-graph). Add repos with the CLI 'register' command."
+    )]
+    async fn list_repos(&self) -> Result<CallToolResult, McpError> {
+        self.call_tool("list_repos", &serde_json::json!({})).await
+    }
+
+    #[tool(
+        description = "Search for code entities across registered repositories. Interleaves each repo's full-text results by repository-local rank; filter with kind and repos, bound with limit (per repo) and max_results (merged)."
+    )]
+    async fn cross_repo_search(
+        &self,
+        params: Parameters<CrossRepoSearchRequest>,
+    ) -> Result<CallToolResult, McpError> {
+        self.call_tool("cross_repo_search", &params.0).await
     }
 
     #[tool(
