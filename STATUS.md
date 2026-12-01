@@ -23,7 +23,7 @@ cargo test --workspace
 |---|---|---|---|
 | Primeiro release | tag `v*`, 4 alvos, `.sha256`/`SHA256SUMS`, binários publicados | `git tag -l` vazio; `.github/workflows/release.yml` existe | ⏳ fazer; é o próximo marco |
 | Tap Homebrew + secret | fórmula publicada no tap e `HOMEBREW_TAP_TOKEN` configurado | não criado | ⏳ fazer junto com o release |
-| Workflow em runner | `workflow_dispatch` dry-run verde; `ruby -c` e `brew` executados | nunca rodou num runner | ⏳ validar antes de anunciar |
+| Workflow em runner | `workflow_dispatch` dry-run verde; `ruby -c` e `brew` executados | nunca rodou num runner; verificação local estática (2026-12-01): `bash -n` OK nos 6 scripts, template da fórmula renderiza com os 4 alvos + SHA256SUMS sintético, `--version` = `codegraph 1.0.0` bate com a resolução do dry-run; sem `ruby`/`actionlint` nesta máquina | ⏳ validar antes de anunciar |
 | Windows | workspace compila para Windows; binário publicado é decisão separada | ✅ `cargo check --workspace --all-targets --target x86_64-pc-windows-gnu` 0 erros (`d3d583b`): `mmap.rs` no API do windows-sys 0.61, `nix` sob `cfg(unix)` com fallbacks `tasklist`/`taskkill` em `process.rs` e `daemon stop`, `symbolic-demangle` só fora do Windows (sem demangle C++, divergência documentada) | ✅ compila; falta decidir se o release passa a ter 5º alvo (`windows-gnu`/`msvc`) no `release.yml` |
 | `pr-report` v1 | seções de impacto e lacunas de teste no relatório | `detect_changes` real não devolve esses dados; `action.yml` existe | ⏳ ampliar dados ou declarar v1 sem essas seções |
 
