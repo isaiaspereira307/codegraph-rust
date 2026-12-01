@@ -470,4 +470,17 @@ impl GraphQuery {
             .with_conn(move |conn| Ok(crate::refactor::suggest_refactorings(conn, &root)?))
             .await
     }
+
+    pub async fn rename_preview(
+        &self,
+        old_name: String,
+        new_name: String,
+    ) -> anyhow::Result<crate::refactor::RenamePreview> {
+        let root = self.store.root().to_path_buf();
+        self.store
+            .with_conn(move |conn| {
+                crate::refactor::rename_preview(conn, &root, &old_name, &new_name)
+            })
+            .await
+    }
 }
