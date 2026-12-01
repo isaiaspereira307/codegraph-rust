@@ -121,11 +121,13 @@ code-review-graph; there is no MCP tool.
 codegraph visualize . --serve           # graph.html (auto: full graph, or aggregated by community/file when large) at http://localhost:8765/graph.html
 codegraph visualize . --seed-changed    # only the neighbourhood of files changed against HEAD~1 (--seed-changed-base <ref>)
 codegraph visualize . --format graphml  # graph.graphml; also json, cypher, obsidian
+codegraph visualize . -o /tmp/uno.html  # write the page (and d3.v7.min.js) elsewhere; --serve serves it from there
 ```
 
 Other seeds: `--seed-symbol X` (repeatable), `--seed-file <glob>`, `--seed-flow <name|id>`,
 `--path-from A --path-to B`, sized by `--depth`, `--render-depth` and `--max-nodes`. The page loads
-`d3.v7.min.js` from next to `graph.html`; with `--serve` it works offline (D3 is copied next to the page and served locally). Parity with code-review-graph is
+`d3.v7.min.js` from next to itself, so it works offline both opened as a file and with `--serve`;
+if that copy is missing it falls back to d3 7.9.0 on jsDelivr, pinned by SRI hash. Parity with code-review-graph is
 measured in `docs/parity/visualize.md`.
 
 ## Tools

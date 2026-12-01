@@ -75,6 +75,10 @@ pub struct VisualizeArgs {
     /// (default: <repo>/.code-review-graph)
     #[arg(long)]
     pub data_dir: Option<PathBuf>,
+    /// Write the HTML page to this file instead of <data-dir>/graph.html; d3.v7.min.js (and
+    /// the --sidecar file) go next to it. Only for --format html
+    #[arg(long, short = 'o', value_name = "FILE")]
+    pub output: Option<PathBuf>,
 }
 
 /// A `visualize: <message>` failure and its exit code.
@@ -156,6 +160,11 @@ fn check_flags(args: &VisualizeArgs) -> Result<(), Failure> {
         }
         if args.sidecar {
             return Err(usage(format!("--sidecar has no effect on --format {fmt}")));
+        }
+        if args.output.is_some() {
+            return Err(usage(format!(
+                "--output only applies to --format html; --format {fmt} writes to --data-dir"
+            )));
         }
     }
     if let Some(flag) = tuning
@@ -364,7 +373,22 @@ fn run_inner(args: &VisualizeArgs) -> Result<(), Failure> {
         max_full_nodes: codegraph_graph::visualize::DEFAULT_MAX_FULL_NODES,
         max_full_edges: codegraph_graph::visualize::DEFAULT_MAX_FULL_EDGES,
     };
-    let html_path = data_dir.join("graph.html");
+    let html_path = match &args.output {
+        Some(path) => std::path::absolute(path).map_err(|e| failed(e.to_string()))?,
+        None => data_dir.join("graph.html"),
+    };
+    if html_path.file_name().is_none() || html_path.is_dir() {
+        return Err(usage(format!(
+            "--output must name a file, not a directory: {}",
+            html_path.display()
+        )));
+    }
+    if html_path.extension().is_none_or(|e| e != "html") {
+        return Err(usage(format!(
+            "--output must be an .html file: {}",
+            html_path.display()
+        )));
+    }
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -395,7 +419,11 @@ fn run_inner(args: &VisualizeArgs) -> Result<(), Failure> {
     }
     if args.serve {
         let dir = html_path.parent().unwrap_or(Path::new("."));
-        serve(dir, SERVE_PORT).map_err(|e| failed(format!("{e:#}")))?;
+        let page = html_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or_else(|| usage("--output file name must be UTF-8"))?;
+        serve(dir, page, SERVE_PORT).map_err(|e| failed(format!("{e:#}")))?;
     } else {
         println!("Open in browser to explore.");
     }

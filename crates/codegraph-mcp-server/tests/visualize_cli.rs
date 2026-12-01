@@ -604,10 +604,70 @@ fn serve_reports_busy_port() {
     let busy = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = busy.local_addr().unwrap().port();
     let dir = tempfile::tempdir().unwrap();
-    let err = codegraph_mcp_server::visualize::serve(dir.path(), port).unwrap_err();
+    let err = codegraph_mcp_server::visualize::serve(dir.path(), "graph.html", port).unwrap_err();
     assert!(
         err.to_string()
             .starts_with(&format!("cannot bind 127.0.0.1:{port}: ")),
         "{err}"
     );
+}
+
+#[test]
+fn visualize_output_writes_page_outside_the_data_dir() {
+    let repo = repo();
+    let out_dir = tempfile::tempdir().unwrap();
+    let page = out_dir.path().join("views/uno.html");
+    let out = run(
+        repo.path(),
+        &["--output", page.to_str().unwrap(), "--sidecar"],
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(
+        stdout(&out).contains(&format!("Visualisation (auto): {}", page.display())),
+        "{}",
+        stdout(&out)
+    );
+    assert!(page.is_file());
+    assert!(page.with_file_name("d3.v7.min.js").is_file());
+    assert!(page.with_file_name("uno.data.js").is_file());
+    let data_dir = data_dir(repo.path());
+    for name in ["graph.html", "d3.v7.min.js", "graph.data.js"] {
+        assert!(
+            !data_dir.join(name).exists(),
+            "{name} written to the data dir"
+        );
+    }
+}
+
+#[test]
+fn visualize_output_rejects_non_html_targets() {
+    let repo = repo();
+    let out = run(repo.path(), &["--format", "json", "--output", "x.html"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(stderr(&out).contains("--output only applies to --format html"));
+
+    let out = run(repo.path(), &["-o", ".code-review-graph/graph.db"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(stderr(&out).contains("--output must be an .html file"));
+
+    let out = run(repo.path(), &["-o", ".code-review-graph"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(stderr(&out).contains("--output must name a file"));
+}
+
+#[test]
+fn serve_answers_a_custom_page_name_and_its_sidecar() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("uno.html"), "<html>ok</html>").unwrap();
+    std::fs::write(dir.path().join("uno.data.js"), "window.x = 1;").unwrap();
+    std::fs::write(dir.path().join("graph.html"), "secret").unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let served = dir.path().to_path_buf();
+    std::thread::spawn(move || {
+        codegraph_mcp_server::visualize::serve_page_on(listener, &served, "uno.html")
+    });
+    assert!(get_path(addr, "/uno.html").starts_with("HTTP/1.1 200"));
+    assert!(get_path(addr, "/uno.data.js").starts_with("HTTP/1.1 200"));
+    assert!(get_path(addr, "/graph.html").starts_with("HTTP/1.1 404"));
 }

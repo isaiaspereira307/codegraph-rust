@@ -1,7 +1,7 @@
 // ABOUTME: The `codegraph visualize --serve` viewer: a localhost-only HTTP server for the generated page.
 // ABOUTME: Answers GET for the page, its sidecar and D3 only, and checks the Host header against DNS rebinding.
 
-use super::D3_LOCAL_FILENAME;
+use super::{D3_LOCAL_FILENAME, sidecar_name};
 use std::path::{Path, PathBuf};
 
 /// Port of the `--serve` viewer: the CRG's `http.server` on localhost.
@@ -9,38 +9,59 @@ pub(super) const SERVE_PORT: u16 = 8765;
 /// Longest request head (request line plus headers) the viewer reads.
 const MAX_REQUEST_HEAD: u64 = 16 * 1024;
 
-/// Serves the files of `dir` on `127.0.0.1:<port>` until the process is stopped.
-pub fn serve(dir: &Path, port: u16) -> anyhow::Result<()> {
+/// Serves the page `page` (a file name inside `dir`), its sidecar and D3 on
+/// `127.0.0.1:<port>` until the process is stopped.
+pub fn serve(dir: &Path, page: &str, port: u16) -> anyhow::Result<()> {
     let listener = std::net::TcpListener::bind(("127.0.0.1", port))
         .map_err(|e| anyhow::anyhow!("cannot bind 127.0.0.1:{port}: {e}"))?;
-    println!("Serving at http://localhost:{port}/graph.html");
+    println!("Serving at http://localhost:{port}/{page}");
     println!("Press Ctrl+C to stop.");
-    serve_on(listener, dir)
+    serve_page_on(listener, dir, page)
 }
 
 /// The `serve` loop on an already bound listener (tests bind port 0). Answers GET requests
-/// for the files `codegraph visualize` generates in `dir` ([`SERVED_FILES`]); anything else
+/// for the files `codegraph visualize` generates in `dir` ([`served_files`]); anything else
 /// is a 404 (or 405). The `Host` header must name localhost or 127.0.0.1, optionally with the
 /// bound port (400 when missing, 403 otherwise), so a DNS-rebinding page cannot read it.
 #[doc(hidden)]
 pub fn serve_on(listener: std::net::TcpListener, dir: &Path) -> anyhow::Result<()> {
+    serve_page_on(listener, dir, DEFAULT_PAGE)
+}
+
+/// [`serve_on`] for a page named `page` (`codegraph visualize --output`).
+#[doc(hidden)]
+pub fn serve_page_on(
+    listener: std::net::TcpListener,
+    dir: &Path,
+    page: &str,
+) -> anyhow::Result<()> {
     let port = listener.local_addr()?.port();
     let dir = std::sync::Arc::new(dir.to_path_buf());
+    let served = std::sync::Arc::new(served_files(page));
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
         let dir = std::sync::Arc::clone(&dir);
+        let served = std::sync::Arc::clone(&served);
         // One thread per connection: a browser's idle pre-connect must not stall the page.
         std::thread::spawn(move || {
-            let _ = handle_connection(stream, &dir, port);
+            let _ = handle_connection(stream, &dir, &served, port);
         });
     }
     Ok(())
 }
 
-/// The only names `--serve` answers: the page, its sidecar and D3. The CLI always writes
-/// `graph.html`, so the sidecar is always `graph.data.js`. The graph database, its WAL and
-/// the write lock live in the same directory by default and must never be served.
-const SERVED_FILES: &[&str] = &["graph.html", "graph.data.js", D3_LOCAL_FILENAME];
+/// The page name the CLI writes unless `--output` names another.
+const DEFAULT_PAGE: &str = "graph.html";
+
+/// The only names `--serve` answers: the page, its sidecar and D3. The graph database, its
+/// WAL and the write lock live in the same directory by default and must never be served.
+fn served_files(page: &str) -> Vec<String> {
+    vec![
+        page.to_string(),
+        sidecar_name(Path::new(page)),
+        D3_LOCAL_FILENAME.to_string(),
+    ]
+}
 
 /// True when a `Host` header value names this server: localhost or 127.0.0.1, with no port
 /// or the bound one.
@@ -57,6 +78,7 @@ fn allowed_host(host: &str, port: u16) -> bool {
 fn handle_connection(
     mut stream: std::net::TcpStream,
     dir: &Path,
+    served: &[String],
     port: u16,
 ) -> std::io::Result<()> {
     use std::io::{BufRead, BufReader, Read, Write};
@@ -90,7 +112,7 @@ fn handle_connection(
             b"Method Not Allowed".to_vec(),
         )
     } else {
-        match served_file(dir, target) {
+        match served_file(dir, served, target) {
             Some((path, content_type)) => match std::fs::read(&path) {
                 Ok(body) => ("200 OK", content_type, body),
                 Err(_) => not_found(),
@@ -121,12 +143,12 @@ fn not_found() -> (&'static str, &'static str, Vec<u8>) {
     )
 }
 
-/// The file a request target names, if it is one of [`SERVED_FILES`] (after percent-decoding)
-/// and a regular file directly inside `dir`.
-fn served_file(dir: &Path, target: &str) -> Option<(PathBuf, &'static str)> {
+/// The file a request target names, if it is one of `served` (after percent-decoding) and a
+/// regular file directly inside `dir`.
+fn served_file(dir: &Path, served: &[String], target: &str) -> Option<(PathBuf, &'static str)> {
     let path = target.split(['?', '#']).next()?;
     let name = percent_decode(path.strip_prefix('/')?)?;
-    if !SERVED_FILES.contains(&name.as_str()) {
+    if !served.iter().any(|s| *s == name) {
         return None;
     }
     let file = dir.join(&name);

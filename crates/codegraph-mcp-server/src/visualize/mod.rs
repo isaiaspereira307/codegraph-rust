@@ -12,14 +12,16 @@ mod cli;
 mod serve;
 
 pub use cli::{VisualizeArgs, run};
-pub use serve::{serve, serve_on};
+pub use serve::{serve, serve_on, serve_page_on};
 
 const FULL_TEMPLATE: &str = include_str!("../../assets/visualize/full.html");
 const AGGREGATED_TEMPLATE: &str = include_str!("../../assets/visualize/aggregated.html");
 const D3_BYTES: &[u8] = include_bytes!("../../assets/visualize/d3.v7.min.js");
 
 const D3_LOCAL_FILENAME: &str = "d3.v7.min.js";
-const D3_CDN_URL: &str = "https://d3js.org/d3.v7.min.js";
+/// Pinned to the bundled build: `d3js.org/d3.v7.min.js` follows the latest 7.x release, so its
+/// bytes (and SRI hash) change under the page.
+const D3_CDN_URL: &str = "https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js";
 const D3_SRI_HASH: &str = "sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i";
 const SIDECAR_GLOBAL: &str = "window.__CRG_GRAPH_DATA__";
 /// Above this many nodes an unseeded page is slow enough to deserve a warning.
@@ -64,8 +66,11 @@ fn mode_name(mode: RenderMode) -> &'static str {
     }
 }
 
+/// The local copy carries no `integrity`: browsers cannot check SRI on a `file://` page (the
+/// request is not CORS-enabled) and block the script, which left the page blank. The copy is
+/// written by `render_html` itself; only the CDN fallback needs the hash.
 fn d3_script_tags() -> String {
-    let local = format!(r#"<script src="{D3_LOCAL_FILENAME}" integrity="{D3_SRI_HASH}"></script>"#);
+    let local = format!(r#"<script src="{D3_LOCAL_FILENAME}"></script>"#);
     let cdn = format!(
         r#"<script src="{D3_CDN_URL}" integrity="{D3_SRI_HASH}" crossorigin="anonymous"><\/script>"#
     );
@@ -245,6 +250,20 @@ mod tests {
                 .collect::<String>(),
             "f2094bbf6141b359722c4fe454eb6c4b0f0e42cc10cc7af921fc158fceb86539"
         );
+    }
+
+    #[test]
+    fn d3_local_tag_has_no_integrity_and_cdn_is_pinned() {
+        let tags = d3_script_tags();
+        assert!(
+            tags.starts_with(r#"<script src="d3.v7.min.js"></script>"#),
+            "{tags}"
+        );
+        assert!(
+            tags.contains("cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"),
+            "{tags}"
+        );
+        assert_eq!(tags.matches("integrity=").count(), 1, "{tags}");
     }
 
     #[tokio::test]
