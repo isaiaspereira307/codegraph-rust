@@ -1,4 +1,4 @@
-// ABOUTME: Multi-repo registry at $CRG_HOME/registry.json (or ~/.code-review-graph), shared with code-review-graph.
+// ABOUTME: Multi-repo registry at $CRG_HOME/registry.json, shared with code-review-graph.
 // ABOUTME: Entries are raw JSON maps so unknown keys survive round trips; writes are atomic.
 
 use std::path::{Path, PathBuf};
@@ -73,6 +73,8 @@ impl RepoEntry {
 pub struct Registry {
     path: PathBuf,
     repos: Vec<Map<String, Value>>,
+    /// Set when the file exists but could not be read; mutations refuse to overwrite it.
+    read_error: Option<String>,
 }
 
 impl Registry {
@@ -80,8 +82,10 @@ impl Registry {
         Self::load_from(&default_registry_path())
     }
 
-    /// An unreadable or invalid file loads as empty.
+    /// An invalid file loads as empty (and is overwritten on save). An unreadable file loads as
+    /// empty for readers, but `register`/`unregister` refuse to replace it.
     pub fn load_from(path: &Path) -> Self {
+        let mut read_error = None;
         let repos = match std::fs::read(path) {
             Ok(bytes) => {
                 let text = String::from_utf8_lossy(&bytes);
@@ -110,12 +114,24 @@ impl Registry {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
             Err(e) => {
                 eprintln!("WARNING: Unreadable registry file {}: {e}", path.display());
+                read_error = Some(e.to_string());
                 Vec::new()
             }
         };
         Self {
             path: path.to_path_buf(),
             repos,
+            read_error,
+        }
+    }
+
+    fn check_writable(&self) -> Result<()> {
+        match &self.read_error {
+            Some(e) => Err(anyhow!(
+                "registry file {} could not be read: {e}",
+                self.path.display()
+            )),
+            None => Ok(()),
         }
     }
 
@@ -140,6 +156,7 @@ impl Registry {
         alias: Option<&str>,
         data_dir: Option<&Path>,
     ) -> Result<RepoEntry> {
+        self.check_writable()?;
         let resolved = std::fs::canonicalize(path)
             .map_err(|_| anyhow!("Path is not a directory: {}", path.display()))?;
         if !resolved.is_dir() {
@@ -157,6 +174,7 @@ impl Registry {
         let str_path = resolved.to_string_lossy().into_owned();
         let data = data_dir.map(|d| {
             std::fs::canonicalize(d)
+                .or_else(|_| std::path::absolute(d))
                 .unwrap_or_else(|_| d.to_path_buf())
                 .to_string_lossy()
                 .into_owned()
@@ -188,6 +206,7 @@ impl Registry {
 
     /// Matches the canonical path (if it resolves) or the alias; saves only on removal.
     pub fn unregister(&mut self, path_or_alias: &str) -> Result<bool> {
+        self.check_writable()?;
         let resolved = std::fs::canonicalize(path_or_alias)
             .or_else(|_| std::path::absolute(path_or_alias))
             .ok()
@@ -268,7 +287,7 @@ fn sanitize_name(s: &str) -> String {
 }
 
 /// Bounded echo of caller-supplied names: `(shown, total, truncated)`.
-fn echoed(names: &[String]) -> (Vec<String>, usize, bool) {
+pub(crate) fn echoed(names: &[String]) -> (Vec<String>, usize, bool) {
     let total = names.len();
     let shown = names
         .iter()
@@ -456,6 +475,20 @@ mod tests {
     }
 
     #[test]
+    fn unreadable_registry_is_not_overwritten() {
+        let tmp = TempDir::new().unwrap();
+        let reg_path = tmp.path().join("registry.json");
+        fs::create_dir_all(&reg_path).unwrap();
+        let r = repo(&tmp, "repo");
+        let mut reg = Registry::load_from(&reg_path);
+        assert!(reg.list().is_empty());
+        let err = reg.register(&r, None, None).unwrap_err();
+        assert!(err.to_string().contains("could not be read"), "{err}");
+        assert!(reg.unregister("x").is_err());
+        assert!(reg_path.is_dir());
+    }
+
+    #[test]
     fn register_rejects_non_repo() {
         let tmp = TempDir::new().unwrap();
         let plain = tmp.path().join("plain");
@@ -610,6 +643,7 @@ mod tests {
         Registry {
             path: dir.path().join("registry.json"),
             repos,
+            read_error: None,
         }
     }
 

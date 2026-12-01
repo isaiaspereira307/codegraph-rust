@@ -102,6 +102,9 @@ codegraph detect-changes        # graph nodes touched by the git diff
 codegraph impact --files src/lib.rs   # transitive dependents (or --node-ids a,b)
 codegraph search "token refresh"
 codegraph graph-status
+codegraph register <path> [--alias name]   # add a repo to the multi-repo registry
+codegraph unregister <path|alias>
+codegraph repos                 # list registered repos
 codegraph uninstall .           # remove what init installed (keeps the graph; --purge-index deletes it)
 ```
 
@@ -138,6 +141,7 @@ or over MCP.
 | Flows | `list_flows`, `get_flow`, `get_affected_flows` |
 | Communities | `list_communities`, `get_community`, `get_architecture_overview` |
 | Insights | `get_hub_nodes`, `get_bridge_nodes`, `get_knowledge_gaps`, `get_surprising_connections`, `get_suggested_questions`, `find_complexity_hotspots`, `find_large_functions` |
+| Multi-repo | `list_repos`, `cross_repo_search` |
 
 `build_or_update_graph` is also exposed over MCP.
 

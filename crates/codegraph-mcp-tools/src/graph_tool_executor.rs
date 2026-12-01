@@ -1149,7 +1149,8 @@ impl GraphToolExecutor {
             "tool": "cross_repo_search",
             "parameters": {
                 "query": search.query, "kind": search.kind, "limit": limit,
-                "max_results": max_results, "repos": search.repos,
+                "max_results": max_results,
+                "repos": search.repos.as_deref().map(|r| crate::registry::echoed(r).0),
             },
             "result": result,
         }))
