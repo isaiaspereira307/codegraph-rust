@@ -582,3 +582,71 @@ impl GraphQuery {
             .await
     }
 }
+
+/// Batch size of the edge readers, as in code-review-graph (SQLite's variable limit).
+const EDGE_BATCH: usize = 450;
+
+fn edge_column_batches(
+    conn: &Connection,
+    match_column: &str,
+    result_column: &str,
+    keys: &[String],
+) -> Result<Vec<String>> {
+    let mut out = Vec::new();
+    for batch in keys.chunks(EDGE_BATCH) {
+        let marks = vec!["?"; batch.len()].join(",");
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {result_column} FROM edges WHERE {match_column} IN ({marks}) \
+             ORDER BY {match_column}, id"
+        ))?;
+        let rows = stmt
+            .query_map(rusqlite::params_from_iter(batch.iter()), |r| {
+                r.get::<_, String>(0)
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        out.extend(rows);
+    }
+    Ok(out)
+}
+
+impl GraphQuery {
+    /// Qualified names of the nodes in a flow.
+    pub async fn flow_qualified_names(
+        &self,
+        flow_id: i64,
+    ) -> Result<std::collections::HashSet<String>> {
+        self.store()
+            .with_conn(move |conn| {
+                let mut stmt = conn.prepare(
+                    "SELECT n.qualified_name FROM flow_memberships fm \
+                     JOIN nodes n ON fm.node_id = n.id WHERE fm.flow_id = ?1",
+                )?;
+                let rows = stmt
+                    .query_map([flow_id], |r| r.get::<_, String>(0))?
+                    .collect::<rusqlite::Result<std::collections::HashSet<_>>>()?;
+                Ok(rows)
+            })
+            .await
+    }
+
+    /// `target_qualified` of the edges sourced from `sources`, in batches of 450 ordered by
+    /// source then edge id (the order code-review-graph's wiki counts them in).
+    pub async fn outgoing_targets(&self, sources: &[String]) -> Result<Vec<String>> {
+        let keys = sources.to_vec();
+        self.store()
+            .with_conn(move |conn| {
+                edge_column_batches(conn, "source_qualified", "target_qualified", &keys)
+            })
+            .await
+    }
+
+    /// `source_qualified` of the edges targeting `targets`; mirror of `outgoing_targets`.
+    pub async fn incoming_sources(&self, targets: &[String]) -> Result<Vec<String>> {
+        let keys = targets.to_vec();
+        self.store()
+            .with_conn(move |conn| {
+                edge_column_batches(conn, "target_qualified", "source_qualified", &keys)
+            })
+            .await
+    }
+}

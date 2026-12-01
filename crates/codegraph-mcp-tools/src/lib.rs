@@ -8,6 +8,7 @@ pub mod graph_tool_executor;
 pub mod graph_tool_schemas;
 pub mod registry;
 pub mod review;
+pub mod wiki;
 
 pub use graph_tool_executor::*;
 pub use graph_tool_schemas::*;
