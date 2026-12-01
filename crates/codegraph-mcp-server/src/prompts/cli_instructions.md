@@ -45,6 +45,8 @@ that ID to the other tools:
 | One generated wiki page by community name | `get_wiki_page` | `community_name`, `max_chars` |
 | One section of the codegraph reference (usage, review-delta, review-pr, commands, legal, watch, languages, troubleshooting) | `get_docs_section` | `section_name` |
 | Search entities across registered repos (needs `codegraph register`) | `cross_repo_search` | `query`, `kind`, `limit`, `max_results`, `repos` |
+| Preview a symbol rename, find dead code, suggest refactorings | `refactor` | `mode` (rename/dead_code/suggest), `old_name`, `new_name`, `kind`, `file_pattern`, `max_results` |
+| Apply a rename preview (or simulate it), by its refactor_id | `apply_refactor` | `refactor_id`, `dry_run`, `max_diff_files` |
 
 `edge_type` is one of `Calls`, `Imports`, `Uses`, `Extends`, `Implements`, `References`.
 

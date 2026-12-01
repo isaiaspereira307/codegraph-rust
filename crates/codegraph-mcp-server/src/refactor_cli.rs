@@ -1,14 +1,18 @@
-// ABOUTME: The `codegraph refactor` command: dead_code/suggest parity with code-review-graph.
-// ABOUTME: Reads <data-dir>/graph.db and prints the refactor result JSON to stdout.
+// ABOUTME: The `codegraph refactor` command: rename/dead_code/suggest/apply parity with
+// ABOUTME: code-review-graph. Reads <data-dir>/graph.db and prints the refactor result JSON.
 
 use codegraph_graph::graph_query::GraphQuery;
 use codegraph_graph::sqlite_store::SqliteGraphStore;
+use codegraph_mcp_tools::{
+    apply_refactor_response, is_apply_business_error, is_rename_target_miss,
+    rename_preview_response,
+};
 use serde_json::json;
 use std::path::PathBuf;
 
 #[derive(clap::Args, Debug, Clone)]
 pub struct RefactorArgs {
-    /// Refactoring mode: dead_code or suggest (rename reserved)
+    /// Refactoring mode: rename, dead_code, suggest or apply
     pub mode: String,
     /// Symbol to rename (rename mode)
     #[arg(long)]
@@ -28,6 +32,15 @@ pub struct RefactorArgs {
     /// Graph data directory (default: <repo>/.code-review-graph)
     #[arg(long)]
     pub data_dir: Option<PathBuf>,
+    /// Preview id to apply, from `codegraph refactor rename` (apply mode)
+    #[arg(long)]
+    pub refactor_id: Option<String>,
+    /// Print the would-be diffs without writing anything (apply mode)
+    #[arg(long)]
+    pub dry_run: bool,
+    /// Max per-file diffs in a dry run, capped at 150 (apply mode)
+    #[arg(long)]
+    pub max_diff_files: Option<i64>,
 }
 
 pub fn run(args: &RefactorArgs) -> i32 {
@@ -49,24 +62,14 @@ pub fn run(args: &RefactorArgs) -> i32 {
 
 fn run_inner(args: &RefactorArgs) -> Result<serde_json::Value, String> {
     let mode = args.mode.as_str();
-    let valid = ["dead_code", "suggest", "rename"];
+    let valid = ["rename", "dead_code", "suggest", "apply"];
     if !valid.contains(&mode) {
         return Ok(json!({
             "status": "error",
-            "error": format!("Invalid mode '{}'. Must be one of: dead_code, rename, suggest", mode)
-        }));
-    }
-
-    if mode == "rename" {
-        if args.old_name.is_none() || args.new_name.is_none() {
-            return Ok(json!({
-                "status": "error",
-                "error": "rename mode requires both old_name and new_name."
-            }));
-        }
-        return Ok(json!({
-            "status": "error",
-            "error": "rename mode is not available yet"
+            "error": format!(
+                "Invalid mode '{}'. Must be one of: apply, dead_code, rename, suggest",
+                mode
+            )
         }));
     }
 
@@ -93,6 +96,60 @@ fn run_inner(args: &RefactorArgs) -> Result<serde_json::Value, String> {
         let store = SqliteGraphStore::open_at(&db, &repo).map_err(|e| format!("{e:#}"))?;
         let query = GraphQuery::new(store);
         match mode {
+            // The CRG's CLI calls refactor_func with the default max_results
+            // (50) and detail_level (standard); so does the rename here.
+            "rename" => {
+                let (Some(old), Some(new)) = (args.old_name.clone(), args.new_name.clone()) else {
+                    return Ok(json!({
+                        "status": "error",
+                        "error": "rename mode requires both old_name and new_name."
+                    }));
+                };
+                match query.rename_preview(old.clone(), new.clone()).await {
+                    Ok(preview) => Ok(rename_preview_response(
+                        &preview, &old, &new, 50, "standard",
+                    )),
+                    Err(e) => {
+                        let message = format!("{e:#}");
+                        if is_rename_target_miss(&message) {
+                            Ok(json!({
+                                "status": "not_found",
+                                "summary": format!("No node found matching '{old}'.")
+                            }))
+                        } else {
+                            Err(message)
+                        }
+                    }
+                }
+            }
+            "apply" => {
+                let Some(refactor_id) = args.refactor_id.clone() else {
+                    return Ok(json!({
+                        "status": "error",
+                        "error": "apply mode requires --refactor-id."
+                    }));
+                };
+                // The graph layer is asked for every diff so the response can
+                // be cut at the caller's max_diff_files with diffs_total
+                // intact, exactly like the CRG's tool.
+                match query
+                    .apply_refactor(refactor_id, args.dry_run, i64::MAX)
+                    .await
+                {
+                    Ok(result) => Ok(apply_refactor_response(
+                        &result,
+                        args.max_diff_files.unwrap_or(25),
+                    )),
+                    Err(e) => {
+                        let message = format!("{e:#}");
+                        if is_apply_business_error(&message) {
+                            Ok(json!({"status": "error", "error": message}))
+                        } else {
+                            Err(message)
+                        }
+                    }
+                }
+            }
             "dead_code" => {
                 let dead = query
                     .find_dead_code(args.kind.clone(), args.file_pattern.clone())

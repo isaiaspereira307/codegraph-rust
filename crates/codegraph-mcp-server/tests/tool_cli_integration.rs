@@ -283,3 +283,109 @@ fn refactor_dead_code_prints_result_json() {
     assert!(result["dead_code"].as_array().is_some());
     assert!(result["total"].as_u64().is_some());
 }
+
+/// `codegraph refactor rename` persists its preview so a later process can
+/// apply it with `codegraph tool run apply_refactor` (decision B; the CRG
+/// keeps previews in process memory only).
+#[test]
+fn refactor_rename_persists_the_preview_and_tool_run_applies_it() {
+    let project = tempfile::tempdir().unwrap();
+    // main calls helper on line 2; helper is defined on line 5 — matching
+    // the nodes seed_graph inserts.
+    let app = project.path().join("app.py");
+    std::fs::write(
+        &app,
+        "def main():\n    helper()\n\n\ndef helper():\n    return 1\n",
+    )
+    .unwrap();
+    seed_graph(project.path());
+
+    let output = run(
+        &[
+            "refactor",
+            "rename",
+            "--old-name",
+            "helper",
+            "--new-name",
+            "renamed_helper",
+        ],
+        None,
+        project.path(),
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let rename: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(rename["status"], "ok");
+    let refactor_id = rename["refactor_id"].as_str().unwrap().to_string();
+    assert_eq!(refactor_id.len(), 8);
+    assert!(
+        project
+            .path()
+            .join(".code-review-graph/refactors.db")
+            .is_file(),
+        "the preview must be persisted for later processes"
+    );
+
+    // Dry run from a separate process: nothing written, preview kept.
+    let params = json!({"refactor_id": refactor_id, "dry_run": true}).to_string();
+    let output = run(
+        &["tool", "run", "apply_refactor", "--params", &params],
+        None,
+        project.path(),
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let dry: Value = serde_json::from_slice::<Value>(&output.stdout).unwrap()["result"].clone();
+    assert_eq!(dry["status"], "ok");
+    assert_eq!(dry["dry_run"], true);
+    assert_eq!(dry["applied"], 0);
+    assert_eq!(dry["files_modified"].as_array().unwrap().len(), 0);
+    let diffs = dry["diffs"].as_object().unwrap();
+    assert_eq!(diffs.len(), 1);
+    let diff = diffs.values().next().unwrap().as_str().unwrap();
+    assert!(diff.starts_with("--- a/"));
+    assert!(diff.contains("-    helper()"));
+    assert!(diff.contains("+    renamed_helper()"));
+    let expected = "def main():\n    helper()\n\n\ndef helper():\n    return 1\n";
+    assert_eq!(std::fs::read_to_string(&app).unwrap(), expected);
+
+    // The real apply writes the files through the persisted preview.
+    let params = json!({"refactor_id": refactor_id}).to_string();
+    let output = run(
+        &["tool", "run", "apply_refactor", "--params", &params],
+        None,
+        project.path(),
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let applied: Value = serde_json::from_slice::<Value>(&output.stdout).unwrap()["result"].clone();
+    assert_eq!(applied["status"], "ok");
+    assert_eq!(applied["edits_applied"], dry["edits_applied"]);
+    assert!(applied["applied"].as_u64().unwrap() >= 2);
+    let content = std::fs::read_to_string(&app).unwrap();
+    assert!(content.contains("renamed_helper"));
+    assert!(!content.contains("def helper():"));
+}
+
+#[test]
+fn refactor_without_a_graph_fails_with_a_message() {
+    let project = tempfile::tempdir().unwrap();
+    for args in [
+        vec!["refactor", "rename", "--old-name", "a", "--new-name", "b"],
+        vec!["refactor", "apply", "--refactor-id", "deadbeef"],
+    ] {
+        let output = run(&args, None, project.path());
+        assert_eq!(output.status.code(), Some(1));
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains("no graph at "), "{stderr}");
+    }
+}

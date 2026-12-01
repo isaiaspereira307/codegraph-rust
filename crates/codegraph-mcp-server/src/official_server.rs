@@ -396,6 +396,21 @@ pub struct RefactorRequest {
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
+pub struct ApplyRefactorRequest {
+    /// ID returned by a prior refactor (mode=rename) call
+    pub refactor_id: String,
+    /// Accepted only when it resolves to the served project root
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repo_root: Option<String>,
+    /// Return would_modify and per-file diffs without writing; the refactor_id stays valid
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dry_run: Option<bool>,
+    /// Max per-file diffs in a dry run (default 25, capped at 150); the write path is never affected
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_diff_files: Option<i64>,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
 pub struct CrossRepoSearchRequest {
     /// Search string to match against node names
     pub query: String,
@@ -644,13 +659,23 @@ impl CodeGraphMCPServer {
     }
 
     #[tool(
-        description = "Refactoring analysis. mode=dead_code finds unreferenced Function/Class symbols (optionally filtered by kind/file_pattern). mode=suggest produces remove/move suggestions from dead code and communities. mode=rename is reserved (not available in this build)."
+        description = "Refactoring analysis. mode=dead_code finds unreferenced Function/Class symbols (optionally filtered by kind/file_pattern). mode=suggest produces remove/move suggestions from dead code and communities. mode=rename previews a symbol rename (old_name/new_name) and returns a refactor_id for apply_refactor; the stored preview keeps every edit, max_results cuts only the response."
     )]
     async fn refactor(
         &self,
         params: Parameters<RefactorRequest>,
     ) -> Result<CallToolResult, McpError> {
         self.call_tool("refactor", &params.0).await
+    }
+
+    #[tool(
+        description = "Apply a previously previewed refactoring (a refactor_id from refactor mode=rename) to the source files, replacing the exact text at each previewed line/column. Refuses edit paths outside the served project root and previews older than 10 minutes. dry_run returns a unified diff per file without writing anything and keeps the refactor_id valid so the change can be committed with a second, non-dry call."
+    )]
+    async fn apply_refactor(
+        &self,
+        params: Parameters<ApplyRefactorRequest>,
+    ) -> Result<CallToolResult, McpError> {
+        self.call_tool("apply_refactor", &params.0).await
     }
 
     #[tool(
@@ -958,6 +983,7 @@ mod tests {
         // Served by the server itself (writes the graph via a child process), not the executor.
         expected.push("build_or_update_graph".to_string());
         expected.sort();
+        assert_eq!(exposed.len(), 35);
         assert_eq!(exposed, expected);
     }
 

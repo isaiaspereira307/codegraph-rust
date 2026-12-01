@@ -136,19 +136,21 @@ async fn invalid_mode_is_an_error() {
 }
 
 #[tokio::test]
-async fn rename_not_available_yet() {
+async fn rename_requires_both_names_and_reports_a_missing_target() {
     let fx = Fixture::new().await;
     let missing = fx.call(json!({"mode":"rename"})).await;
     assert_eq!(
         missing["result"]["error"],
         "rename mode requires both old_name and new_name."
     );
-    let not_yet = fx
+    // No symbol named `a` in this fixture: the CRG answers not_found.
+    let not_found = fx
         .call(json!({"mode":"rename","old_name":"a","new_name":"b"}))
         .await;
+    assert_eq!(not_found["result"]["status"], "not_found");
     assert_eq!(
-        not_yet["result"]["error"],
-        "rename mode is not available yet"
+        not_found["result"]["summary"],
+        "No node found matching 'a'."
     );
 }
 

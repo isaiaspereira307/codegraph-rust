@@ -18,6 +18,8 @@ const UNCACHED_TOOLS: &[&str] = &[
     "generate_wiki",
     "get_wiki_page",
     "get_docs_section",
+    "refactor",
+    "apply_refactor",
 ];
 
 /// `, showing N of M` when a list was cut.
@@ -33,7 +35,144 @@ fn is_uncached(tool_name: &str) -> bool {
     UNCACHED_TOOLS.contains(&tool_name)
 }
 
+/// Hard ceiling of `max_results`/`max_diff_files` shared by the refactor
+/// tools, like the CRG's `_MAX_REFACTOR_RESULTS`.
+const MAX_REFACTOR_RESULTS: i64 = 150;
+
+/// Identifying fields of a rename edit at `detail_level=minimal`, as the CRG's
+/// `_MINIMAL_EDIT_FIELDS`.
+const MINIMAL_EDIT_FIELDS: [&str; 3] = ["file", "line", "confidence"];
+
+/// The `repo_root` a refactor tool refuses (another repository), if any.
+///
+/// Per-call `repo_root` is a Fase 5 multi-repo item; the served project's root
+/// is accepted.
+fn validate_repo_root_param(
+    repo_root: Option<&str>,
+    project_root: &std::path::Path,
+) -> Option<String> {
+    let repo_root = repo_root?;
+    let requested = std::path::Path::new(repo_root);
+    let req_can = requested
+        .canonicalize()
+        .unwrap_or_else(|_| requested.to_path_buf());
+    let proj_can = project_root
+        .canonicalize()
+        .unwrap_or_else(|_| project_root.to_path_buf());
+    if req_can == proj_can {
+        None
+    } else {
+        Some(format!(
+            "repo_root '{repo_root}' is not the served project root '{}'; \
+             per-call repo_root is reserved for Fase 5 multi-repo support",
+            project_root.display()
+        ))
+    }
+}
+
+/// Whether an error from the rename preview is the CRG's "no target" answer —
+/// the name is unknown, or the definition moved since the graph was built —
+/// rather than an infrastructure failure. The CRG answers both with
+/// `{"status": "not_found"}`. Public so the CLI prints the same answer.
+pub fn is_rename_target_miss(message: &str) -> bool {
+    (message.starts_with("rename_preview: node") && message.contains("not found"))
+        || message.contains("the graph is stale")
+}
+
+/// Whether an error from `apply_refactor` is a business answer the CRG reports
+/// as `{"status": "error", "error": …}` instead of a failed tool call. Public
+/// so the CLI prints the same answer.
+pub fn is_apply_business_error(message: &str) -> bool {
+    (message.starts_with("Refactor '")
+        && (message.ends_with("not found or expired.") || message.ends_with("has expired.")))
+        || (message.starts_with("Edit path '") && message.ends_with("is outside repo root."))
+}
+
+/// The `refactor(mode=rename)` response, shaped like the CRG's: the preview's
+/// identifying fields plus `edits` cut at `max_results` (the stored preview
+/// keeps every edit, so `apply_refactor` still applies the full set) and
+/// `total` reporting the untruncated count.
+pub fn rename_preview_response(
+    preview: &RenamePreview,
+    old_name: &str,
+    new_name: &str,
+    max_results: i64,
+    detail_level: &str,
+) -> JsonValue {
+    let total = preview.edits.len();
+    let limit = max_results.clamp(1, MAX_REFACTOR_RESULTS) as usize;
+    let truncated = total > limit;
+    let mut edits: Vec<JsonValue> = preview
+        .edits
+        .iter()
+        .take(limit)
+        .map(|edit| serde_json::to_value(edit).unwrap_or(JsonValue::Null))
+        .collect();
+    if detail_level == "minimal" {
+        edits = edits
+            .into_iter()
+            .map(|edit| {
+                let mut row = serde_json::Map::new();
+                for field in MINIMAL_EDIT_FIELDS {
+                    row.insert(field.to_string(), edit[field].clone());
+                }
+                JsonValue::Object(row)
+            })
+            .collect();
+    }
+    let shown = edits.len();
+    let refactor_id = &preview.refactor_id;
+    json!({
+        "status": "ok",
+        "summary": format!(
+            "Rename preview: {old_name} -> {new_name}, {total} edit(s){shown_of}. \
+             Use apply_refactor_tool(refactor_id='{refactor_id}') to apply.",
+            shown_of = shown_of(shown, total),
+        ),
+        "refactor_id": refactor_id,
+        "type": preview.kind,
+        "old_name": preview.old_name,
+        "new_name": preview.new_name,
+        "qualified_name": preview.qualified_name,
+        "stats": preview.stats,
+        "created_at": preview.created_at,
+        "edits": edits,
+        "total": total,
+        "truncated": truncated,
+    })
+}
+
+/// The `apply_refactor` response: the `ApplyResult` serializes to the CRG's
+/// response dict directly (`applied` 0 on a dry run, `edits_applied` the
+/// would-be count, `diffs` a map keyed by file). The only envelopment the
+/// CRG's tool adds — cutting the diffs map at `max_diff_files` with
+/// `diffs_total`/`diffs_truncated` — is ported here; the graph layer is asked
+/// for every diff so the cut keeps `diffs_total` intact, and the write path
+/// is never affected.
+pub fn apply_refactor_response(result: &ApplyResult, max_diff_files: i64) -> JsonValue {
+    let mut out = serde_json::to_value(result).unwrap_or(JsonValue::Null);
+    if let Some(diffs) = &result.diffs {
+        let total = diffs.len();
+        let limit = max_diff_files.clamp(1, MAX_DIFF_FILES_CAP) as usize;
+        if total > limit {
+            // Sorted keys, as the CRG's `sorted(diffs)[:limit]`.
+            let kept: serde_json::Map<String, JsonValue> = diffs
+                .iter()
+                .take(limit)
+                .map(|(file, diff)| (file.clone(), json!(diff)))
+                .collect();
+            out["diffs"] = JsonValue::Object(kept);
+            out["diffs_total"] = json!(total);
+            out["diffs_truncated"] = json!(true);
+        }
+    }
+    out
+}
+
 use codegraph_graph::graph_query::{GraphQuery, QueryPattern, TraverseDirection};
+use codegraph_graph::refactor::{
+    ApplyResult, DEFAULT_MAX_DIFF_FILES, MAX_DIFF_FILES_CAP, RenamePreview,
+};
 use codegraph_mcp_core::debug_logger::DebugLogger;
 use codegraph_mcp_core::error::{McpError, Result};
 use lru::LruCache;
@@ -427,6 +566,7 @@ impl GraphToolExecutor {
                 "get_wiki_page" => self.execute_get_wiki_page(parameters.clone())?,
                 "get_docs_section" => self.execute_get_docs_section(parameters.clone())?,
                 "refactor" => self.execute_refactor(parameters.clone()).await?,
+                "apply_refactor" => self.execute_apply_refactor(parameters.clone()).await?,
                 "list_repos" => self.execute_list_repos().await?,
                 "cross_repo_search" => self.execute_cross_repo_search(parameters.clone()).await?,
                 "get_suggested_questions" => self.execute_get_suggested_questions().await?,
@@ -1609,28 +1749,16 @@ impl GraphToolExecutor {
         }
         let repo_root_param = params.get("repo_root").and_then(|v| v.as_str());
         let project_root = PathBuf::from(self.graph_query.project_id());
-        if let Some(rr) = repo_root_param {
-            let requested = std::path::Path::new(rr);
-            let req_can = requested
-                .canonicalize()
-                .unwrap_or_else(|_| requested.to_path_buf());
-            let proj_can = project_root
-                .canonicalize()
-                .unwrap_or_else(|_| project_root.clone());
-            if req_can != proj_can {
-                let result = json!({
-                    "status": "error",
-                    "error": format!(
-                        "repo_root '{}' is not the served project root '{}'; per-call repo_root is reserved for Fase 5 multi-repo support",
-                        rr, project_root.display()
-                    )
-                });
-                return Ok(json!({
-                    "tool": "refactor",
-                    "parameters": params,
-                    "result": result
-                }));
-            }
+        if let Some(message) = validate_repo_root_param(repo_root_param, &project_root) {
+            let result = json!({
+                "status": "error",
+                "error": message
+            });
+            return Ok(json!({
+                "tool": "refactor",
+                "parameters": params,
+                "result": result
+            }));
         }
 
         let valid_modes = ["dead_code", "rename", "suggest"];
@@ -1644,19 +1772,39 @@ impl GraphToolExecutor {
 
         let capped = (max_results as usize).min(150);
         let result = match mode {
-            "rename" => {
-                if old_name.is_none() || new_name.is_none() {
-                    json!({
-                        "status": "error",
-                        "error": "rename mode requires both old_name and new_name."
-                    })
-                } else {
-                    json!({
-                        "status": "error",
-                        "error": "rename mode is not available yet"
-                    })
+            "rename" => match (old_name, new_name) {
+                (Some(old), Some(new)) => {
+                    match self
+                        .graph_query
+                        .rename_preview(old.to_string(), new.to_string())
+                        .await
+                    {
+                        Ok(preview) => {
+                            rename_preview_response(&preview, old, new, max_results, detail_level)
+                        }
+                        Err(e) => {
+                            let message = format!("{e:#}");
+                            if is_rename_target_miss(&message) {
+                                // The CRG's `rename_preview` returns `None`
+                                // for an unknown name and for a stale graph
+                                // alike, and the tool answers `not_found`.
+                                json!({
+                                    "status": "not_found",
+                                    "summary": format!("No node found matching '{old}'.")
+                                })
+                            } else {
+                                return Err(McpError::Protocol(format!(
+                                    "refactor rename failed: {message}"
+                                )));
+                            }
+                        }
+                    }
                 }
-            }
+                _ => json!({
+                    "status": "error",
+                    "error": "rename mode requires both old_name and new_name."
+                }),
+            },
             "dead_code" => {
                 let dead = self
                     .graph_query
@@ -1727,6 +1875,76 @@ impl GraphToolExecutor {
 
         Ok(json!({
             "tool": "refactor",
+            "parameters": params,
+            "result": result
+        }))
+    }
+
+    /// Execute apply_refactor: apply a persisted rename preview to the source
+    /// files, or simulate it with `dry_run`.
+    async fn execute_apply_refactor(&self, params: JsonValue) -> Result<JsonValue> {
+        let Some(refactor_id) = params.get("refactor_id").and_then(|v| v.as_str()) else {
+            return Err(McpError::Protocol(
+                "apply_refactor requires refactor_id (a string from refactor mode=rename)"
+                    .to_string(),
+            ));
+        };
+        let dry_run = params
+            .get("dry_run")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        let max_diff_files = match params.get("max_diff_files").cloned() {
+            None => DEFAULT_MAX_DIFF_FILES,
+            Some(v) => {
+                if let Some(i) = v.as_i64() {
+                    i
+                } else if let Some(u) = v.as_u64() {
+                    u as i64
+                } else {
+                    return Err(McpError::Protocol(
+                        "max_diff_files must be an integer greater than or equal to 1".to_string(),
+                    ));
+                }
+            }
+        };
+        if max_diff_files < 1 {
+            return Err(McpError::Protocol(
+                "max_diff_files must be an integer greater than or equal to 1".to_string(),
+            ));
+        }
+        let project_root = PathBuf::from(self.graph_query.project_id());
+        if let Some(message) = validate_repo_root_param(
+            params.get("repo_root").and_then(|v| v.as_str()),
+            &project_root,
+        ) {
+            return Ok(json!({
+                "tool": "apply_refactor",
+                "parameters": params,
+                "result": {"status": "error", "error": message}
+            }));
+        }
+
+        // The graph layer cuts the diffs at the cap it is handed; the hard
+        // ceiling is passed so this tool can cut at the caller's
+        // `max_diff_files` with `diffs_total` intact, as the CRG's tool does.
+        let applied = self
+            .graph_query
+            .apply_refactor(refactor_id.to_string(), dry_run, i64::MAX)
+            .await;
+        let result = match applied {
+            Ok(result) => apply_refactor_response(&result, max_diff_files),
+            Err(e) => {
+                let message = format!("{e:#}");
+                if !is_apply_business_error(&message) {
+                    return Err(McpError::Protocol(format!(
+                        "apply_refactor failed: {message}"
+                    )));
+                }
+                json!({"status": "error", "error": message})
+            }
+        };
+        Ok(json!({
+            "tool": "apply_refactor",
             "parameters": params,
             "result": result
         }))
@@ -1829,14 +2047,15 @@ mod tests {
     #[test]
     fn test_tool_schemas_available() {
         let schemas = GraphToolExecutor::get_tool_schemas();
-        assert_eq!(schemas.len(), 33);
+        assert_eq!(schemas.len(), 34);
     }
 
     #[test]
     fn test_tool_names() {
         let names = GraphToolExecutor::get_tool_names();
-        assert_eq!(names.len(), 33);
+        assert_eq!(names.len(), 34);
         assert!(names.contains(&"refactor".to_string()));
+        assert!(names.contains(&"apply_refactor".to_string()));
         assert!(names.contains(&"get_review_context".to_string()));
         assert!(names.contains(&"detect_changes".to_string()));
         assert!(names.contains(&"get_impact_radius".to_string()));

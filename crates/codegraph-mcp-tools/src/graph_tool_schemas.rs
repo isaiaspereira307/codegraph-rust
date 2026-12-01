@@ -92,6 +92,7 @@ impl GraphToolSchemas {
             Self::get_wiki_page(),
             Self::get_docs_section(),
             Self::refactor(),
+            Self::apply_refactor(),
         ]
     }
 
@@ -841,8 +842,10 @@ impl GraphToolSchemas {
     pub fn refactor() -> ToolSchema {
         ToolSchema {
             name: "refactor".to_string(),
-            description: "Refactoring analysis: dead_code finds unreferenced Function/Class symbols; \
-                suggest produces remove/move suggestions from communities. rename is not available yet."
+            description: "Refactoring analysis: dead_code finds unreferenced Function/Class \
+                symbols; suggest produces remove/move suggestions from communities. rename \
+                previews a symbol rename and returns a refactor_id for apply_refactor; the \
+                stored preview keeps every edit, max_results cuts only the response."
                 .to_string(),
             parameters: json!({
                 "type": "object",
@@ -861,6 +864,46 @@ impl GraphToolSchemas {
                     "detail_level": { "type": "string", "enum": ["standard", "minimal"], "default": "standard" }
                 },
                 "required": ["mode"]
+            }),
+        }
+    }
+
+    /// Schema for apply_refactor (apply or dry-run a rename preview)
+    pub fn apply_refactor() -> ToolSchema {
+        ToolSchema {
+            name: "apply_refactor".to_string(),
+            description: "Apply a previously previewed refactoring (a refactor_id from \
+                refactor mode=rename) to the source files, replacing the exact text at each \
+                previewed line/column. Refuses edit paths outside the served project root and \
+                previews older than 10 minutes. dry_run returns a unified diff per file \
+                without writing anything and keeps the refactor_id valid so the change can be \
+                committed with a second, non-dry call."
+                .to_string(),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "refactor_id": {
+                        "type": "string",
+                        "description": "ID returned by a prior refactor (mode=rename) call"
+                    },
+                    "repo_root": {
+                        "type": "string",
+                        "description": "Accepted only when it resolves to the served project root"
+                    },
+                    "dry_run": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Return would_modify and per-file diffs without touching disk; the refactor_id stays valid"
+                    },
+                    "max_diff_files": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 150,
+                        "default": 25,
+                        "description": "Max per-file diffs in a dry run (capped at 150); would_modify always lists every file and the write path is never affected"
+                    }
+                },
+                "required": ["refactor_id"]
             }),
         }
     }
@@ -1006,7 +1049,7 @@ mod tests {
     #[test]
     fn test_all_schemas_valid() {
         let schemas = GraphToolSchemas::all();
-        assert_eq!(schemas.len(), 33, "Should have exactly 33 tool schemas");
+        assert_eq!(schemas.len(), 34, "Should have exactly 34 tool schemas");
 
         for schema in schemas {
             assert!(!schema.name.is_empty(), "Schema name should not be empty");
@@ -1034,8 +1077,9 @@ mod tests {
     #[test]
     fn test_tool_names() {
         let names = GraphToolSchemas::tool_names();
-        assert_eq!(names.len(), 33);
+        assert_eq!(names.len(), 34);
         assert!(names.contains(&"refactor".to_string()));
+        assert!(names.contains(&"apply_refactor".to_string()));
         for flow_tool in [
             "list_flows",
             "get_flow",
