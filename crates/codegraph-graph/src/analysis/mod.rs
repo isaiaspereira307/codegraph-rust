@@ -354,7 +354,7 @@ fn virtual_from_extra(extra: Option<&str>) -> bool {
         .unwrap_or(false)
 }
 
-fn decorators_from_extra(extra: Option<&str>) -> Vec<String> {
+pub(crate) fn decorators_from_extra(extra: Option<&str>) -> Vec<String> {
     let Some(value) = extra.and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()) else {
         return Vec::new();
     };

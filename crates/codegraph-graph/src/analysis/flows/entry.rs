@@ -75,18 +75,48 @@ static NAME_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
 static PHP_NAME_PATTERNS: LazyLock<Vec<Regex>> =
     LazyLock::new(|| compile(&[r"^(boot|register)$", r"^__invoke$"]));
 
-fn has_framework_decorator(node: &AnalysisNode) -> bool {
-    node.decorators
+static OVERRIDE_DECORATOR_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(?:java\.lang\.)?Override$").expect("valid override regex"));
+
+pub(crate) fn has_framework_decorator_in(decorators: &[String]) -> bool {
+    decorators
         .iter()
         .any(|d| DECORATOR_PATTERNS.iter().any(|p| p.is_match(d)))
 }
 
-fn matches_entry_name(node: &AnalysisNode) -> bool {
-    if NAME_PATTERNS.iter().any(|p| p.is_match(&node.name)) {
+pub(crate) fn has_override_decorator(decorators: &[String]) -> bool {
+    decorators.iter().any(|d| OVERRIDE_DECORATOR_RE.is_match(d))
+}
+
+pub(crate) fn matches_entry_name_for(name: &str, language: Option<&str>) -> bool {
+    if NAME_PATTERNS.iter().any(|p| p.is_match(name)) {
         return true;
     }
-    node.language.as_deref() == Some("php")
-        && PHP_NAME_PATTERNS.iter().any(|p| p.is_match(&node.name))
+    language == Some("php") && PHP_NAME_PATTERNS.iter().any(|p| p.is_match(name))
+}
+
+fn has_framework_decorator(node: &AnalysisNode) -> bool {
+    has_framework_decorator_in(&node.decorators)
+}
+
+fn matches_entry_name(node: &AnalysisNode) -> bool {
+    matches_entry_name_for(&node.name, node.language.as_deref())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn override_decorator_matches_java_spellings_only() {
+        let d = |s: &str| vec![s.to_string()];
+        assert!(has_override_decorator(&d("Override")));
+        assert!(has_override_decorator(&d("java.lang.Override")));
+        assert!(!has_override_decorator(&d("Overrides")));
+        assert!(!has_override_decorator(&d("x.Override")));
+        assert!(matches_entry_name_for("register", Some("php")));
+        assert!(!matches_entry_name_for("register", Some("python")));
+    }
 }
 
 /// Indices (in `g.nodes`, canonical order, no repeats) of the Function/Test nodes that start a flow.
