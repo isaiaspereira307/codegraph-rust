@@ -56,7 +56,11 @@ impl Db {
         )
         .unwrap();
         let root = dir.path().to_path_buf();
-        Self { _dir: dir, conn, root }
+        Self {
+            _dir: dir,
+            conn,
+            root,
+        }
     }
 
     fn path(&self, rel: &str) -> String {
@@ -125,13 +129,92 @@ fn test_find_dead_code() {
     let db = Db::new();
     let app = db.path("app.py");
     let test_app = db.path("test_app.py");
-    db.node("File", &app, &app, &app, 1, Some("python"), None, None, None, false, "{}");
-    db.node("Function", "used_func", &format!("{app}::used_func"), &app, 10, Some("python"), None, None, None, false, "{}");
-    db.node("Function", "dead_func", &format!("{app}::dead_func"), &app, 30, Some("python"), None, None, None, false, "{}");
-    db.node("Function", "main", &format!("{app}::main"), &app, 50, Some("python"), None, None, None, false, "{}");
-    db.node("Test", "test_something", &format!("{test_app}::test_something"), &test_app, 1, Some("python"), None, None, None, true, "{}");
-    db.node("Function", "caller", &format!("{app}::caller"), &app, 70, Some("python"), None, None, None, false, "{}");
-    db.edge("CALLS", &format!("{app}::caller"), &format!("{app}::used_func"), &app, 75, "{}");
+    db.node(
+        "File",
+        &app,
+        &app,
+        &app,
+        1,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "used_func",
+        &format!("{app}::used_func"),
+        &app,
+        10,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "dead_func",
+        &format!("{app}::dead_func"),
+        &app,
+        30,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "main",
+        &format!("{app}::main"),
+        &app,
+        50,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Test",
+        "test_something",
+        &format!("{test_app}::test_something"),
+        &test_app,
+        1,
+        Some("python"),
+        None,
+        None,
+        None,
+        true,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "caller",
+        &format!("{app}::caller"),
+        &app,
+        70,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.edge(
+        "CALLS",
+        &format!("{app}::caller"),
+        &format!("{app}::used_func"),
+        &app,
+        75,
+        "{}",
+    );
 
     let dead = db.dead(None, None);
     assert!(names(&dead).contains(&"dead_func"));
@@ -141,7 +224,19 @@ fn test_find_dead_code() {
 fn test_find_dead_code_response_fields() {
     let db = Db::new();
     let app = db.path("app.py");
-    db.node("Function", "dead_func", &format!("{app}::dead_func"), &app, 30, Some("python"), None, None, None, false, "{}");
+    db.node(
+        "Function",
+        "dead_func",
+        &format!("{app}::dead_func"),
+        &app,
+        30,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
     let dead = db.dead(None, None);
     let entry = dead.iter().find(|d| d.name == "dead_func").unwrap();
     assert_eq!(entry.file_path, app);
@@ -154,7 +249,19 @@ fn test_find_dead_code_response_fields() {
 fn test_find_dead_code_relative_path_without_root() {
     let db = Db::new();
     let outside = "/outside/repo/app.py";
-    db.node("Function", "dead_func", &format!("{outside}::dead_func"), outside, 30, Some("python"), None, None, None, false, "{}");
+    db.node(
+        "Function",
+        "dead_func",
+        &format!("{outside}::dead_func"),
+        outside,
+        30,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
     let dead = db.dead(None, None);
     let entry = dead.iter().find(|d| d.name == "dead_func").unwrap();
     assert_eq!(entry.relative_path, outside);
@@ -164,10 +271,53 @@ fn test_find_dead_code_relative_path_without_root() {
 fn test_find_dead_code_excludes_called() {
     let db = Db::new();
     let app = db.path("app.py");
-    db.node("Function", "used_func", &format!("{app}::used_func"), &app, 10, Some("python"), None, None, None, false, "{}");
-    db.node("Function", "dead_func", &format!("{app}::dead_func"), &app, 30, Some("python"), None, None, None, false, "{}");
-    db.node("Function", "caller", &format!("{app}::caller"), &app, 70, Some("python"), None, None, None, false, "{}");
-    db.edge("CALLS", &format!("{app}::caller"), &format!("{app}::used_func"), &app, 75, "{}");
+    db.node(
+        "Function",
+        "used_func",
+        &format!("{app}::used_func"),
+        &app,
+        10,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "dead_func",
+        &format!("{app}::dead_func"),
+        &app,
+        30,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "caller",
+        &format!("{app}::caller"),
+        &app,
+        70,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.edge(
+        "CALLS",
+        &format!("{app}::caller"),
+        &format!("{app}::used_func"),
+        &app,
+        75,
+        "{}",
+    );
     let dead = db.dead(None, None);
     assert!(!names(&dead).contains(&"used_func"));
 }
@@ -176,7 +326,19 @@ fn test_find_dead_code_excludes_called() {
 fn test_find_dead_code_excludes_entry_points() {
     let db = Db::new();
     let app = db.path("app.py");
-    db.node("Function", "main", &format!("{app}::main"), &app, 50, Some("python"), None, None, None, false, "{}");
+    db.node(
+        "Function",
+        "main",
+        &format!("{app}::main"),
+        &app,
+        50,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
     let dead = db.dead(None, None);
     assert!(!names(&dead).contains(&"main"));
 }
@@ -185,7 +347,19 @@ fn test_find_dead_code_excludes_entry_points() {
 fn test_find_dead_code_excludes_tests() {
     let db = Db::new();
     let test_app = db.path("test_app.py");
-    db.node("Test", "test_something", &format!("{test_app}::test_something"), &test_app, 1, Some("python"), None, None, None, true, "{}");
+    db.node(
+        "Test",
+        "test_something",
+        &format!("{test_app}::test_something"),
+        &test_app,
+        1,
+        Some("python"),
+        None,
+        None,
+        None,
+        true,
+        "{}",
+    );
     let dead = db.dead(None, None);
     assert!(!names(&dead).contains(&"test_something"));
 }
@@ -194,7 +368,19 @@ fn test_find_dead_code_excludes_tests() {
 fn test_find_dead_code_kind_filter() {
     let db = Db::new();
     let app = db.path("app.py");
-    db.node("Function", "dead_func", &format!("{app}::dead_func"), &app, 30, Some("python"), None, None, None, false, "{}");
+    db.node(
+        "Function",
+        "dead_func",
+        &format!("{app}::dead_func"),
+        &app,
+        30,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
     let dead = db.dead(Some("Class"), None);
     assert!(dead.is_empty());
 }
@@ -203,7 +389,19 @@ fn test_find_dead_code_kind_filter() {
 fn test_find_dead_code_file_pattern() {
     let db = Db::new();
     let app = db.path("app.py");
-    db.node("Function", "dead_func", &format!("{app}::dead_func"), &app, 30, Some("python"), None, None, None, false, "{}");
+    db.node(
+        "Function",
+        "dead_func",
+        &format!("{app}::dead_func"),
+        &app,
+        30,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
     let dead = db.dead(None, Some("nonexistent"));
     assert!(dead.is_empty());
 }
@@ -212,7 +410,19 @@ fn test_find_dead_code_file_pattern() {
 fn test_find_dead_code_excludes_dunder() {
     let db = Db::new();
     let app = db.path("app.py");
-    db.node("Function", "__init__", &format!("{app}::__init__"), &app, 90, Some("python"), Some("MyClass"), None, None, false, "{}");
+    db.node(
+        "Function",
+        "__init__",
+        &format!("{app}::__init__"),
+        &app,
+        90,
+        Some("python"),
+        Some("MyClass"),
+        None,
+        None,
+        false,
+        "{}",
+    );
     let dead = db.dead(None, None);
     assert!(!names(&dead).contains(&"__init__"));
 }
@@ -221,7 +431,19 @@ fn test_find_dead_code_excludes_dunder() {
 fn test_find_dead_code_excludes_constructor() {
     let db = Db::new();
     let f = db.path("component.ts");
-    db.node("Function", "constructor", &format!("{f}::constructor"), &f, 10, Some("typescript"), Some("MyComponent"), None, None, false, "{}");
+    db.node(
+        "Function",
+        "constructor",
+        &format!("{f}::constructor"),
+        &f,
+        10,
+        Some("typescript"),
+        Some("MyComponent"),
+        None,
+        None,
+        false,
+        "{}",
+    );
     let dead = db.dead(None, None);
     assert!(!names(&dead).contains(&"constructor"));
 }
@@ -230,7 +452,19 @@ fn test_find_dead_code_excludes_constructor() {
 fn test_find_dead_code_excludes_angular_lifecycle() {
     let db = Db::new();
     let f = db.path("component.ts");
-    db.node("Function", "ngOnInit", &format!("{f}::ngOnInit"), &f, 10, Some("typescript"), Some("MyComponent"), None, None, false, "{}");
+    db.node(
+        "Function",
+        "ngOnInit",
+        &format!("{f}::ngOnInit"),
+        &f,
+        10,
+        Some("typescript"),
+        Some("MyComponent"),
+        None,
+        None,
+        false,
+        "{}",
+    );
     let dead = db.dead(None, None);
     assert!(!names(&dead).contains(&"ngOnInit"));
 }
@@ -239,7 +473,19 @@ fn test_find_dead_code_excludes_angular_lifecycle() {
 fn test_find_dead_code_excludes_decorated_entry() {
     let db = Db::new();
     let f = db.path("app.py");
-    db.node("Function", "api_handler", &format!("{f}::api_handler"), &f, 10, Some("python"), None, None, None, false, r#"{"decorators":["app.get"]}"#);
+    db.node(
+        "Function",
+        "api_handler",
+        &format!("{f}::api_handler"),
+        &f,
+        10,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        r#"{"decorators":["app.get"]}"#,
+    );
     let dead = db.dead(None, None);
     assert!(!names(&dead).contains(&"api_handler"));
 }
@@ -248,11 +494,54 @@ fn test_find_dead_code_excludes_decorated_entry() {
 fn test_find_dead_code_excludes_type_referenced_class() {
     let db = Db::new();
     let f = db.path("models.py");
-    db.node("Class", "GoalCreate", &format!("{f}::GoalCreate"), &f, 1, Some("python"), None, None, None, false, "{}");
-    db.node("Function", "handler", &format!("{f}::handler"), &f, 20, Some("python"), None, Some("body: GoalCreate"), None, false, "{}");
+    db.node(
+        "Class",
+        "GoalCreate",
+        &format!("{f}::GoalCreate"),
+        &f,
+        1,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "handler",
+        &format!("{f}::handler"),
+        &f,
+        20,
+        Some("python"),
+        None,
+        Some("body: GoalCreate"),
+        None,
+        false,
+        "{}",
+    );
     // handler calls something so it's not dead, but GoalCreate is referenced by type
-    db.node("Function", "caller", &format!("{f}::caller"), &f, 40, Some("python"), None, None, None, false, "{}");
-    db.edge("CALLS", &format!("{f}::caller"), &format!("{f}::handler"), &f, 41, "{}");
+    db.node(
+        "Function",
+        "caller",
+        &format!("{f}::caller"),
+        &f,
+        40,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.edge(
+        "CALLS",
+        &format!("{f}::caller"),
+        &format!("{f}::handler"),
+        &f,
+        41,
+        "{}",
+    );
     let dead = db.dead(None, None);
     assert!(!names(&dead).contains(&"GoalCreate"));
 }
@@ -261,10 +550,53 @@ fn test_find_dead_code_excludes_type_referenced_class() {
 fn test_find_dead_code_excludes_return_type_reference() {
     let db = Db::new();
     let f = db.path("models.py");
-    db.node("Class", "UserResponse", &format!("{f}::UserResponse"), &f, 1, Some("python"), None, None, None, false, "{}");
-    db.node("Function", "handler", &format!("{f}::handler"), &f, 20, Some("python"), None, None, Some("UserResponse"), false, "{}");
-    db.node("Function", "caller", &format!("{f}::caller"), &f, 40, Some("python"), None, None, None, false, "{}");
-    db.edge("CALLS", &format!("{f}::caller"), &format!("{f}::handler"), &f, 41, "{}");
+    db.node(
+        "Class",
+        "UserResponse",
+        &format!("{f}::UserResponse"),
+        &f,
+        1,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "handler",
+        &format!("{f}::handler"),
+        &f,
+        20,
+        Some("python"),
+        None,
+        None,
+        Some("UserResponse"),
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "caller",
+        &format!("{f}::caller"),
+        &f,
+        40,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.edge(
+        "CALLS",
+        &format!("{f}::caller"),
+        &format!("{f}::handler"),
+        &f,
+        41,
+        "{}",
+    );
     let dead = db.dead(None, None);
     assert!(!names(&dead).contains(&"UserResponse"));
 }
@@ -273,7 +605,19 @@ fn test_find_dead_code_excludes_return_type_reference() {
 fn test_find_dead_code_excludes_orm_model() {
     let db = Db::new();
     let f = db.path("models.py");
-    db.node("Class", "User", &format!("{f}::User"), &f, 1, Some("python"), None, None, None, false, "{}");
+    db.node(
+        "Class",
+        "User",
+        &format!("{f}::User"),
+        &f,
+        1,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
     db.edge("INHERITS", &format!("{f}::User"), "Base", &f, 1, "{}");
     let dead = db.dead(None, None);
     assert!(!names(&dead).contains(&"User"));
@@ -283,8 +627,27 @@ fn test_find_dead_code_excludes_orm_model() {
 fn test_find_dead_code_excludes_pydantic_settings() {
     let db = Db::new();
     let f = db.path("config.py");
-    db.node("Class", "Settings", &format!("{f}::Settings"), &f, 1, Some("python"), None, None, None, false, "{}");
-    db.edge("INHERITS", &format!("{f}::Settings"), "BaseSettings", &f, 1, "{}");
+    db.node(
+        "Class",
+        "Settings",
+        &format!("{f}::Settings"),
+        &f,
+        1,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.edge(
+        "INHERITS",
+        &format!("{f}::Settings"),
+        "BaseSettings",
+        &f,
+        1,
+        "{}",
+    );
     let dead = db.dead(None, None);
     assert!(!names(&dead).contains(&"Settings"));
 }
@@ -293,7 +656,19 @@ fn test_find_dead_code_excludes_pydantic_settings() {
 fn test_find_dead_code_excludes_agent_tool() {
     let db = Db::new();
     let f = db.path("tools.py");
-    db.node("Function", "do_thing", &format!("{f}::do_thing"), &f, 1, Some("python"), None, None, None, false, r#"{"decorators":["agent.tool_plain"]}"#);
+    db.node(
+        "Function",
+        "do_thing",
+        &format!("{f}::do_thing"),
+        &f,
+        1,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        r#"{"decorators":["agent.tool_plain"]}"#,
+    );
     let dead = db.dead(None, None);
     assert!(!names(&dead).contains(&"do_thing"));
 }
@@ -302,7 +677,19 @@ fn test_find_dead_code_excludes_agent_tool() {
 fn test_find_dead_code_excludes_alembic_upgrade() {
     let db = Db::new();
     let f = db.path("migrations/001.py");
-    db.node("Function", "upgrade", &format!("{f}::upgrade"), &f, 1, Some("python"), None, None, None, false, "{}");
+    db.node(
+        "Function",
+        "upgrade",
+        &format!("{f}::upgrade"),
+        &f,
+        1,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
     let dead = db.dead(None, None);
     assert!(!names(&dead).contains(&"upgrade"));
 }
@@ -311,7 +698,19 @@ fn test_find_dead_code_excludes_alembic_upgrade() {
 fn test_find_dead_code_excludes_mock_variables() {
     let db = Db::new();
     let f = db.path("tests/test_app.py");
-    db.node("Function", "mockService", &format!("{f}::mockService"), &f, 1, Some("typescript"), None, None, None, true, "{}");
+    db.node(
+        "Function",
+        "mockService",
+        &format!("{f}::mockService"),
+        &f,
+        1,
+        Some("typescript"),
+        None,
+        None,
+        None,
+        true,
+        "{}",
+    );
     let dead = db.dead(None, None);
     assert!(!names(&dead).contains(&"mockService"));
 }
@@ -320,7 +719,19 @@ fn test_find_dead_code_excludes_mock_variables() {
 fn test_find_dead_code_excludes_angular_decorated_class() {
     let db = Db::new();
     let f = db.path("src/app/clipboard.component.ts");
-    db.node("Class", "ClipboardButtonComponent", &format!("{f}::ClipboardButtonComponent"), &f, 5, Some("typescript"), None, None, None, false, r#"{"decorators":["Component({selector: 'app-clipboard'})"]}"#);
+    db.node(
+        "Class",
+        "ClipboardButtonComponent",
+        &format!("{f}::ClipboardButtonComponent"),
+        &f,
+        5,
+        Some("typescript"),
+        None,
+        None,
+        None,
+        false,
+        r#"{"decorators":["Component({selector: 'app-clipboard'})"]}"#,
+    );
     let dead = db.dead(None, None);
     assert!(!names(&dead).contains(&"ClipboardButtonComponent"));
 }
@@ -329,7 +740,19 @@ fn test_find_dead_code_excludes_angular_decorated_class() {
 fn test_find_dead_code_excludes_property() {
     let db = Db::new();
     let f = db.path("deps.py");
-    db.node("Function", "db", &format!("{f}::db"), &f, 10, Some("python"), None, None, None, false, r#"{"decorators":["property"]}"#);
+    db.node(
+        "Function",
+        "db",
+        &format!("{f}::db"),
+        &f,
+        10,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        r#"{"decorators":["property"]}"#,
+    );
     let dead = db.dead(None, None);
     assert!(!names(&dead).contains(&"db"));
 }
@@ -339,8 +762,32 @@ fn file_pattern_keeps_like_wildcards() {
     let db = Db::new();
     let ab = db.path("src/a_b.py");
     let axb = db.path("src/axb.py");
-    db.node("Function", "f_ab", &format!("{ab}::f_ab"), &ab, 1, Some("python"), None, None, None, false, "{}");
-    db.node("Function", "f_axb", &format!("{axb}::f_axb"), &axb, 1, Some("python"), None, None, None, false, "{}");
+    db.node(
+        "Function",
+        "f_ab",
+        &format!("{ab}::f_ab"),
+        &ab,
+        1,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "f_axb",
+        &format!("{axb}::f_axb"),
+        &axb,
+        1,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
     let dead = db.dead(None, Some("a_b"));
     assert_eq!(names(&dead), vec!["f_ab", "f_axb"]);
 }
@@ -349,8 +796,32 @@ fn file_pattern_keeps_like_wildcards() {
 fn malformed_extra_and_string_decorators_do_not_fail() {
     let db = Db::new();
     let f = db.path("app.py");
-    db.node("Function", "prop", &format!("{f}::prop"), &f, 1, Some("python"), None, None, None, false, r#"{"decorators":"property"}"#);
-    db.node("Function", "plain", &format!("{f}::plain"), &f, 10, Some("python"), None, None, None, false, "not json");
+    db.node(
+        "Function",
+        "prop",
+        &format!("{f}::prop"),
+        &f,
+        1,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        r#"{"decorators":"property"}"#,
+    );
+    db.node(
+        "Function",
+        "plain",
+        &format!("{f}::plain"),
+        &f,
+        10,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "not json",
+    );
     let dead = db.dead(None, None);
     assert_eq!(names(&dead), vec!["plain"]);
 }
@@ -376,14 +847,44 @@ fn checkout_under_tests_dir_is_not_test_code() {
     assert_eq!(names(&dead), vec!["orphan"]);
 }
 
-
 #[test]
 fn test_find_dead_code_excludes_subclassed_class() {
     let db = Db::new();
     let f = db.path("connectors.py");
-    db.node("Class", "BaseConnector", &format!("{f}::BaseConnector"), &f, 5, Some("python"), None, None, None, false, "{}");
-    db.node("Class", "GarminConnector", &format!("{f}::GarminConnector"), &f, 60, Some("python"), None, None, None, false, "{}");
-    db.edge("INHERITS", &format!("{f}::GarminConnector"), "BaseConnector", &f, 60, "{}");
+    db.node(
+        "Class",
+        "BaseConnector",
+        &format!("{f}::BaseConnector"),
+        &f,
+        5,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Class",
+        "GarminConnector",
+        &format!("{f}::GarminConnector"),
+        &f,
+        60,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.edge(
+        "INHERITS",
+        &format!("{f}::GarminConnector"),
+        "BaseConnector",
+        &f,
+        60,
+        "{}",
+    );
     let dead = db.dead(None, None);
     assert!(!names(&dead).contains(&"BaseConnector"));
 }
@@ -394,12 +895,74 @@ fn test_find_dead_code_bare_calls_use_js_family_without_apex() {
     let js = db.path("shared.js");
     let ts = db.path("caller.ts");
     let apex = db.path("Caller.cls");
-    db.node("Function", "usedFromTs", &format!("{js}::usedFromTs"), &js, 1, Some("javascript"), None, None, None, false, "{}");
-    db.node("Function", "apexOnlyCollision", &format!("{js}::apexOnlyCollision"), &js, 10, Some("javascript"), None, None, None, false, "{}");
-    db.node("Function", "tsCaller", &format!("{ts}::tsCaller"), &ts, 1, Some("typescript"), None, None, None, false, "{}");
-    db.node("Function", "apexCaller", &format!("{apex}::apexCaller"), &apex, 1, Some("apex"), None, None, None, false, "{}");
-    db.edge("CALLS", &format!("{ts}::tsCaller"), "usedFromTs", &ts, 3, "{}");
-    db.edge("CALLS", &format!("{apex}::apexCaller"), "apexOnlyCollision", &apex, 3, "{}");
+    db.node(
+        "Function",
+        "usedFromTs",
+        &format!("{js}::usedFromTs"),
+        &js,
+        1,
+        Some("javascript"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "apexOnlyCollision",
+        &format!("{js}::apexOnlyCollision"),
+        &js,
+        10,
+        Some("javascript"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "tsCaller",
+        &format!("{ts}::tsCaller"),
+        &ts,
+        1,
+        Some("typescript"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "apexCaller",
+        &format!("{apex}::apexCaller"),
+        &apex,
+        1,
+        Some("apex"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.edge(
+        "CALLS",
+        &format!("{ts}::tsCaller"),
+        "usedFromTs",
+        &ts,
+        3,
+        "{}",
+    );
+    db.edge(
+        "CALLS",
+        &format!("{apex}::apexCaller"),
+        "apexOnlyCollision",
+        &apex,
+        3,
+        "{}",
+    );
     let dead = db.dead(None, None);
     let n = names(&dead);
     assert!(!n.contains(&"usedFromTs"));
@@ -412,12 +975,74 @@ fn test_find_dead_code_bare_inheritance_uses_js_family_without_apex() {
     let js = db.path("base.js");
     let ts = db.path("child.ts");
     let apex = db.path("Child.cls");
-    db.node("Class", "UsedJsBase", &format!("{js}::UsedJsBase"), &js, 1, Some("javascript"), None, None, None, false, "{}");
-    db.node("Class", "ApexOnlyBase", &format!("{js}::ApexOnlyBase"), &js, 10, Some("javascript"), None, None, None, false, "{}");
-    db.node("Class", "TsChild", &format!("{ts}::TsChild"), &ts, 1, Some("typescript"), None, None, None, false, "{}");
-    db.node("Class", "ApexChild", &format!("{apex}::ApexChild"), &apex, 1, Some("apex"), None, None, None, false, "{}");
-    db.edge("INHERITS", &format!("{ts}::TsChild"), "UsedJsBase", &ts, 1, "{}");
-    db.edge("INHERITS", &format!("{apex}::ApexChild"), "ApexOnlyBase", &apex, 1, "{}");
+    db.node(
+        "Class",
+        "UsedJsBase",
+        &format!("{js}::UsedJsBase"),
+        &js,
+        1,
+        Some("javascript"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Class",
+        "ApexOnlyBase",
+        &format!("{js}::ApexOnlyBase"),
+        &js,
+        10,
+        Some("javascript"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Class",
+        "TsChild",
+        &format!("{ts}::TsChild"),
+        &ts,
+        1,
+        Some("typescript"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Class",
+        "ApexChild",
+        &format!("{apex}::ApexChild"),
+        &apex,
+        1,
+        Some("apex"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.edge(
+        "INHERITS",
+        &format!("{ts}::TsChild"),
+        "UsedJsBase",
+        &ts,
+        1,
+        "{}",
+    );
+    db.edge(
+        "INHERITS",
+        &format!("{apex}::ApexChild"),
+        "ApexOnlyBase",
+        &apex,
+        1,
+        "{}",
+    );
     let dead = db.dead(None, None);
     let n = names(&dead);
     assert!(!n.contains(&"UsedJsBase"));
@@ -430,11 +1055,54 @@ fn test_find_dead_code_bare_name_not_tricked_by_unrelated_caller() {
     let routes = db.path("api/routes.py");
     let tasks = db.path("worker/tasks.py");
     let main = db.path("main.py");
-    db.node("Function", "processor", &format!("{routes}::processor"), &routes, 10, Some("python"), None, None, None, false, "{}");
-    db.node("Function", "processor", &format!("{tasks}::processor"), &tasks, 10, Some("python"), None, None, None, false, "{}");
-    db.node("Function", "start", &format!("{main}::start"), &main, 1, Some("python"), None, None, None, false, "{}");
+    db.node(
+        "Function",
+        "processor",
+        &format!("{routes}::processor"),
+        &routes,
+        10,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "processor",
+        &format!("{tasks}::processor"),
+        &tasks,
+        10,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "start",
+        &format!("{main}::start"),
+        &main,
+        1,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
     db.edge("IMPORTS_FROM", &main, &routes, &main, 1, "{}");
-    db.edge("CALLS", &format!("{main}::start"), "processor", &main, 10, "{}");
+    db.edge(
+        "CALLS",
+        &format!("{main}::start"),
+        "processor",
+        &main,
+        10,
+        "{}",
+    );
     let dead = db.dead(None, None);
     let qns: Vec<&str> = dead.iter().map(|d| d.qualified_name.as_str()).collect();
     assert!(!qns.contains(&format!("{routes}::processor").as_str()));
@@ -445,12 +1113,74 @@ fn test_find_dead_code_bare_name_not_tricked_by_unrelated_caller() {
 fn test_find_dead_code_with_references() {
     let db = Db::new();
     let f = db.path("handlers.ts");
-    db.node("Function", "handleCreate", &format!("{f}::handleCreate"), &f, 10, Some("typescript"), None, None, None, false, "{}");
-    db.node("Function", "calledFunc", &format!("{f}::calledFunc"), &f, 30, Some("typescript"), None, None, None, false, "{}");
-    db.node("Function", "deadFunc", &format!("{f}::deadFunc"), &f, 50, Some("typescript"), None, None, None, false, "{}");
-    db.node("Function", "dispatch", &format!("{f}::dispatch"), &f, 70, Some("typescript"), None, None, None, false, "{}");
-    db.edge("REFERENCES", &format!("{f}::dispatch"), &format!("{f}::handleCreate"), &f, 75, "{}");
-    db.edge("CALLS", &format!("{f}::dispatch"), &format!("{f}::calledFunc"), &f, 76, "{}");
+    db.node(
+        "Function",
+        "handleCreate",
+        &format!("{f}::handleCreate"),
+        &f,
+        10,
+        Some("typescript"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "calledFunc",
+        &format!("{f}::calledFunc"),
+        &f,
+        30,
+        Some("typescript"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "deadFunc",
+        &format!("{f}::deadFunc"),
+        &f,
+        50,
+        Some("typescript"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "dispatch",
+        &format!("{f}::dispatch"),
+        &f,
+        70,
+        Some("typescript"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.edge(
+        "REFERENCES",
+        &format!("{f}::dispatch"),
+        &format!("{f}::handleCreate"),
+        &f,
+        75,
+        "{}",
+    );
+    db.edge(
+        "CALLS",
+        &format!("{f}::dispatch"),
+        &format!("{f}::calledFunc"),
+        &f,
+        76,
+        "{}",
+    );
     let dead = db.dead(None, None);
     let n = names(&dead);
     assert!(!n.contains(&"handleCreate"));
@@ -463,10 +1193,53 @@ fn test_find_dead_code_with_tested_by() {
     let db = Db::new();
     let prod = db.path("calc.py");
     let spec = db.path("spec.py");
-    db.node("Function", "combine", &format!("{prod}::combine"), &prod, 10, Some("python"), None, None, None, false, "{}");
-    db.node("Function", "orphan", &format!("{prod}::orphan"), &prod, 30, Some("python"), None, None, None, false, "{}");
-    db.node("Test", "verify_combine_behaviour", &format!("{spec}::verify_combine_behaviour"), &spec, 5, Some("python"), None, None, None, true, "{}");
-    db.edge("TESTED_BY", &format!("{prod}::combine"), &format!("{spec}::verify_combine_behaviour"), &spec, 6, "{}");
+    db.node(
+        "Function",
+        "combine",
+        &format!("{prod}::combine"),
+        &prod,
+        10,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "orphan",
+        &format!("{prod}::orphan"),
+        &prod,
+        30,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Test",
+        "verify_combine_behaviour",
+        &format!("{spec}::verify_combine_behaviour"),
+        &spec,
+        5,
+        Some("python"),
+        None,
+        None,
+        None,
+        true,
+        "{}",
+    );
+    db.edge(
+        "TESTED_BY",
+        &format!("{prod}::combine"),
+        &format!("{spec}::verify_combine_behaviour"),
+        &spec,
+        6,
+        "{}",
+    );
     let dead = db.dead(None, None);
     let n = names(&dead);
     assert!(!n.contains(&"combine"));
@@ -477,9 +1250,45 @@ fn test_find_dead_code_with_tested_by() {
 fn test_override_is_not_dead_code() {
     let db = Db::new();
     let f = db.path("Widget.java");
-    db.node("Function", "hashCode", &format!("{f}::hashCode"), &f, 16, Some("java"), Some("Widget"), None, None, false, r#"{"decorators":["Override"]}"#);
-    db.node("Function", "equals", &format!("{f}::equals"), &f, 19, Some("java"), Some("Widget"), None, None, false, r#"{"decorators":["Override"]}"#);
-    db.node("Function", "unusedHelper", &format!("{f}::unusedHelper"), &f, 30, Some("java"), Some("Widget"), None, None, false, "{}");
+    db.node(
+        "Function",
+        "hashCode",
+        &format!("{f}::hashCode"),
+        &f,
+        16,
+        Some("java"),
+        Some("Widget"),
+        None,
+        None,
+        false,
+        r#"{"decorators":["Override"]}"#,
+    );
+    db.node(
+        "Function",
+        "equals",
+        &format!("{f}::equals"),
+        &f,
+        19,
+        Some("java"),
+        Some("Widget"),
+        None,
+        None,
+        false,
+        r#"{"decorators":["Override"]}"#,
+    );
+    db.node(
+        "Function",
+        "unusedHelper",
+        &format!("{f}::unusedHelper"),
+        &f,
+        30,
+        Some("java"),
+        Some("Widget"),
+        None,
+        None,
+        false,
+        "{}",
+    );
     let dead = db.dead(None, None);
     let n = names(&dead);
     assert!(!n.contains(&"hashCode"));
@@ -491,7 +1300,19 @@ fn test_override_is_not_dead_code() {
 fn test_junit_lifecycle_outside_a_test_file_is_not_dead_code() {
     let db = Db::new();
     let f = db.path("AbstractWidgetHarness.java");
-    db.node("Function", "prepareFixture", &format!("{f}::prepareFixture"), &f, 9, Some("java"), Some("AbstractWidgetHarness"), None, None, false, r#"{"decorators":["BeforeEach"]}"#);
+    db.node(
+        "Function",
+        "prepareFixture",
+        &format!("{f}::prepareFixture"),
+        &f,
+        9,
+        Some("java"),
+        Some("AbstractWidgetHarness"),
+        None,
+        None,
+        false,
+        r#"{"decorators":["BeforeEach"]}"#,
+    );
     let dead = db.dead(None, None);
     assert!(!names(&dead).contains(&"prepareFixture"));
 }
@@ -500,9 +1321,45 @@ fn test_junit_lifecycle_outside_a_test_file_is_not_dead_code() {
 fn non_ascii_class_names_do_not_panic_and_fold_like_sqlite() {
     let db = Db::new();
     let f = db.path("mod.py");
-    db.node("Class", "Οσ", &format!("{f}::Οσ"), &f, 1, Some("python"), None, None, None, false, "{}");
-    db.node("Class", "Ação", &format!("{f}::Ação"), &f, 20, Some("python"), None, None, None, false, "{}");
-    db.node("Function", "caller", &format!("{f}::caller"), &f, 40, Some("python"), None, None, None, false, "{}");
+    db.node(
+        "Class",
+        "Οσ",
+        &format!("{f}::Οσ"),
+        &f,
+        1,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Class",
+        "Ação",
+        &format!("{f}::Ação"),
+        &f,
+        20,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
+    db.node(
+        "Function",
+        "caller",
+        &format!("{f}::caller"),
+        &f,
+        40,
+        Some("python"),
+        None,
+        None,
+        None,
+        false,
+        "{}",
+    );
     db.edge("CALLS", &format!("{f}::caller"), "Οσ.run", &f, 41, "{}");
     db.edge("CALLS", &format!("{f}::caller"), "AÇÃO.x", &f, 42, "{}");
     let dead = db.dead(Some("Class"), None);

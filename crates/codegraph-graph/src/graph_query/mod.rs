@@ -464,9 +464,7 @@ impl GraphQuery {
             .await
     }
 
-    pub async fn suggest_refactorings(
-        &self,
-    ) -> anyhow::Result<Vec<crate::refactor::Suggestion>> {
+    pub async fn suggest_refactorings(&self) -> anyhow::Result<Vec<crate::refactor::Suggestion>> {
         let root = self.store.root().to_path_buf();
         self.store
             .with_conn(move |conn| Ok(crate::refactor::suggest_refactorings(conn, &root)?))

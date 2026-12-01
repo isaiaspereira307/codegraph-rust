@@ -230,8 +230,10 @@ fn load_candidates(
         "SELECT kind, name, qualified_name, file_path, line_start, language, parent_name, \
          params, return_type, is_test, extra FROM nodes WHERE kind IN ({placeholders})"
     );
-    let mut params: Vec<rusqlite::types::Value> =
-        kinds.iter().map(|k| rusqlite::types::Value::from(k.to_string())).collect();
+    let mut params: Vec<rusqlite::types::Value> = kinds
+        .iter()
+        .map(|k| rusqlite::types::Value::from(k.to_string()))
+        .collect();
     if let Some(pat) = file_pattern {
         sql.push_str(" AND file_path LIKE ?");
         params.push(format!("%{pat}%").into());
@@ -289,7 +291,11 @@ fn load_edge_evidence(conn: &Connection, candidates: &[NodeRow]) -> Result<EdgeE
         .filter(|n| n.kind == "Class")
         .map(|n| ascii_fold(&n.name))
         .collect();
-    let max_class_name_length = class_names.iter().map(|n| n.chars().count()).max().unwrap_or(0);
+    let max_class_name_length = class_names
+        .iter()
+        .map(|n| n.chars().count())
+        .max()
+        .unwrap_or(0);
 
     let sql = format!(
         "SELECT e.kind, e.source_qualified, e.target_qualified, e.file_path, n.language, \
@@ -319,14 +325,23 @@ fn load_edge_evidence(conn: &Connection, candidates: &[NodeRow]) -> Result<EdgeE
         if edge_kind == "INHERITS" {
             let base = target.rsplit("::").next().unwrap_or(&target).to_string();
             class_bases.entry(source.clone()).or_default().push(base);
-            base_targets.entry(source.clone()).or_default().insert(target.clone());
+            base_targets
+                .entry(source.clone())
+                .or_default()
+                .insert(target.clone());
         } else if edge_kind == "IMPORTS_FROM" {
-            importer_files.entry(file_path.clone()).or_default().insert(target.clone());
+            importer_files
+                .entry(file_path.clone())
+                .or_default()
+                .insert(target.clone());
         }
         if STORYBOOK_FILE_RE.is_match(&file_path) {
             continue;
         }
-        incoming_kinds.entry(target.clone()).or_default().insert(edge_kind.clone());
+        incoming_kinds
+            .entry(target.clone())
+            .or_default()
+            .insert(edge_kind.clone());
         if edge_kind == "CALLS" || edge_kind == "INHERITS" {
             bare_files_by_language
                 .entry((edge_kind.clone(), target.clone(), language.clone()))
@@ -348,7 +363,10 @@ fn load_edge_evidence(conn: &Connection, candidates: &[NodeRow]) -> Result<EdgeE
             }
             for written_target in named {
                 if written_target.contains("::") {
-                    let leaf = written_target.rsplit("::").next().unwrap_or(&written_target);
+                    let leaf = written_target
+                        .rsplit("::")
+                        .next()
+                        .unwrap_or(&written_target);
                     suffix_call_files
                         .entry(ascii_fold(leaf))
                         .or_default()
@@ -372,7 +390,10 @@ fn load_edge_evidence(conn: &Connection, candidates: &[NodeRow]) -> Result<EdgeE
                 }
             }
         } else if edge_kind == "TESTED_BY" {
-            tested_files.entry(source.clone()).or_default().insert(file_path.clone());
+            tested_files
+                .entry(source.clone())
+                .or_default()
+                .insert(file_path.clone());
         }
     }
 
@@ -419,12 +440,7 @@ fn csharp_member_scopes(conn: &Connection) -> Result<HashMap<String, HashSet<Str
     Ok(scopes)
 }
 
-fn bare_files(
-    ev: &EdgeEvidence,
-    name: &str,
-    language: &str,
-    edge_kind: &str,
-) -> HashSet<String> {
+fn bare_files(ev: &EdgeEvidence, name: &str, language: &str, edge_kind: &str) -> HashSet<String> {
     match compatible_edge_languages(language) {
         None => ev
             .bare_files_all
@@ -589,7 +605,10 @@ pub fn find_dead_code(
                 .flatten()
                 .map(|t| t.rsplit("::").next().unwrap_or(t).to_string())
                 .collect();
-            if base_names.iter().any(|b| FRAMEWORK_BASE_CLASSES.contains(b.as_str())) {
+            if base_names
+                .iter()
+                .any(|b| FRAMEWORK_BASE_CLASSES.contains(b.as_str()))
+            {
                 is_framework_class = true;
             }
         }
@@ -628,7 +647,11 @@ pub fn find_dead_code(
             }
         }
         if node.kind == "Function" && node.parent_name.is_some() {
-            let parent_qn = node.qualified_name.rsplit_once('.').map(|(p, _)| p).unwrap_or("");
+            let parent_qn = node
+                .qualified_name
+                .rsplit_once('.')
+                .map(|(p, _)| p)
+                .unwrap_or("");
             let base_class_names: Vec<String> = ev
                 .base_targets
                 .get(parent_qn)
@@ -644,10 +667,13 @@ pub fn find_dead_code(
                     .query_map([base_method_qn.as_str()], |r| r.get::<_, Option<String>>(0))?
                     .collect::<std::result::Result<Vec<_>, _>>()?;
                 if base_nodes.is_empty() {
-                    let base_method_qn2 = format!("{}::{}.{}", node.file_path, base_name, node.name);
+                    let base_method_qn2 =
+                        format!("{}::{}.{}", node.file_path, base_name, node.name);
                     base_nodes = conn
                         .prepare("SELECT extra FROM nodes WHERE qualified_name = ?1 LIMIT 1")?
-                        .query_map([base_method_qn2.as_str()], |r| r.get::<_, Option<String>>(0))?
+                        .query_map([base_method_qn2.as_str()], |r| {
+                            r.get::<_, Option<String>>(0)
+                        })?
                         .collect::<std::result::Result<Vec<_>, _>>()?;
                 }
                 if let Some(extra_raw) = base_nodes.into_iter().next() {
@@ -685,27 +711,32 @@ pub fn find_dead_code(
                 .get(&ascii_fold(&node.name))
                 .cloned()
                 .unwrap_or_default();
-            let plausible = bare
-                .iter()
-                .chain(suffix.iter())
-                .any(|f| is_plausible_caller(f, &node.file_path, &node.name, &ev, &name_counts, root));
+            let plausible = bare.iter().chain(suffix.iter()).any(|f| {
+                is_plausible_caller(f, &node.file_path, &node.name, &ev, &name_counts, root)
+            });
             if plausible {
                 incoming.insert("CALLS".to_string());
             }
         }
 
-        let mut outgoing_tb = ev.tested_files.get(&node.qualified_name).is_some_and(|s| !s.is_empty());
+        let mut outgoing_tb = ev
+            .tested_files
+            .get(&node.qualified_name)
+            .is_some_and(|s| !s.is_empty());
         if !outgoing_tb {
             if let Some(parent) = node.parent_name.as_deref() {
                 let class_qn = format!("{parent}::{}", node.name);
-                outgoing_tb = ev.tested_files.get(&class_qn).is_some_and(|s| !s.is_empty());
+                outgoing_tb = ev
+                    .tested_files
+                    .get(&class_qn)
+                    .is_some_and(|s| !s.is_empty());
             }
         }
         if !outgoing_tb {
             if let Some(files) = ev.tested_files.get(&node.name) {
-                outgoing_tb = files
-                    .iter()
-                    .any(|f| is_plausible_caller(f, &node.file_path, &node.name, &ev, &name_counts, root));
+                outgoing_tb = files.iter().any(|f| {
+                    is_plausible_caller(f, &node.file_path, &node.name, &ev, &name_counts, root)
+                });
             }
         }
 
@@ -728,7 +759,8 @@ pub fn find_dead_code(
         let has_subclasses = incoming.contains("INHERITS");
         let mut has_callers = has_callers;
 
-        let no_refs = !(has_callers || has_test_refs || has_importers || has_references || has_subclasses);
+        let no_refs =
+            !(has_callers || has_test_refs || has_importers || has_references || has_subclasses);
         if node.kind == "Class" && no_refs {
             if ev.member_call_names.contains(&ascii_fold(&node.name)) {
                 has_callers = true;
@@ -740,7 +772,8 @@ pub fn find_dead_code(
             if node.kind == "Function" && node.parent_name.is_some() && !has_callers {
                 let method_suffix = format!(".{}", node.name);
                 if node.qualified_name.ends_with(&method_suffix) {
-                    let class_qn = &node.qualified_name[..node.qualified_name.len() - method_suffix.len()];
+                    let class_qn =
+                        &node.qualified_name[..node.qualified_name.len() - method_suffix.len()];
                     if let Some(base_class_names) = ev.class_bases.get(class_qn) {
                         'outer: for base_name in base_class_names {
                             let mut base_parents = vec![base_name.clone()];
@@ -755,7 +788,9 @@ pub fn find_dead_code(
                                 let leaf = base_name.rsplit('.').next().unwrap_or(base_name);
                                 if let Some(cands) = scopes.get(leaf) {
                                     for scope in cands {
-                                        if scope != base_name && scope.ends_with(&format!(".{base_name}")) {
+                                        if scope != base_name
+                                            && scope.ends_with(&format!(".{base_name}"))
+                                        {
                                             base_parents.push(scope.clone());
                                         }
                                     }
@@ -767,9 +802,10 @@ pub fn find_dead_code(
                                      WHERE n.parent_name = ?1 AND n.name = ?2 \
                                      AND n.kind IN ('Function', 'Test')",
                                 )?;
-                                let rows = stmt.query_map(rusqlite::params![parent, node.name], |r| {
-                                    r.get::<_, String>(0)
-                                })?;
+                                let rows = stmt
+                                    .query_map(rusqlite::params![parent, node.name], |r| {
+                                        r.get::<_, String>(0)
+                                    })?;
                                 for row in rows {
                                     let base_method_qn = row?;
                                     if ev
@@ -787,7 +823,8 @@ pub fn find_dead_code(
                 }
             }
             if !polymorphic && !has_callers {
-                let rel = repo_relative(&node.file_path, root).unwrap_or_else(|| node.file_path.clone());
+                let rel =
+                    repo_relative(&node.file_path, root).unwrap_or_else(|| node.file_path.clone());
                 dead.push(DeadSymbol {
                     name: sanitize_name(&node.name),
                     qualified_name: sanitize_name(&node.qualified_name),

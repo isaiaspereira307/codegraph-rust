@@ -133,7 +133,11 @@ fn is_test_file_inner(rel_path: &str, helper_dirs: bool) -> bool {
     if TEST_DIR_PATTERNS.iter().any(|p| p.is_match(&normalized)) {
         return true;
     }
-    if helper_dirs && TEST_HELPER_DIR_PATTERNS.iter().any(|p| p.is_match(&normalized)) {
+    if helper_dirs
+        && TEST_HELPER_DIR_PATTERNS
+            .iter()
+            .any(|p| p.is_match(&normalized))
+    {
         return true;
     }
     SINGULAR_TEST_DIR_RE.is_match(&normalized)

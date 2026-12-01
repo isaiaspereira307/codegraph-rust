@@ -26,8 +26,8 @@ pub fn suggest_refactorings(conn: &Connection, root: &Path) -> Result<Vec<Sugges
             kind: "remove".to_string(),
             description: format!("Remove unused {} '{}'", d.kind.to_lowercase(), d.name),
             symbols: vec![d.qualified_name],
-            rationale:
-                "No callers, no test references, no importers, not an entry point.".to_string(),
+            rationale: "No callers, no test references, no importers, not an entry point."
+                .to_string(),
         });
     }
 
@@ -77,9 +77,8 @@ pub fn suggest_refactorings(conn: &Connection, root: &Path) -> Result<Vec<Sugges
             let Some(&f_community) = node_community.get(&fqn) else {
                 continue;
             };
-            let mut estmt = conn.prepare(
-                "SELECT * FROM edges WHERE target_qualified = ?1 ORDER BY id",
-            )?;
+            let mut estmt =
+                conn.prepare("SELECT * FROM edges WHERE target_qualified = ?1 ORDER BY id")?;
             let incoming_calls = estmt
                 .query_map([fqn.as_str()], |r| {
                     Ok((

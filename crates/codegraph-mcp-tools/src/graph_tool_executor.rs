@@ -1692,11 +1692,10 @@ impl GraphToolExecutor {
                 })
             }
             "suggest" => {
-                let suggestions = self
-                    .graph_query
-                    .suggest_refactorings()
-                    .await
-                    .map_err(|e| McpError::Protocol(format!("refactor suggest failed: {e:#}")))?;
+                let suggestions =
+                    self.graph_query.suggest_refactorings().await.map_err(|e| {
+                        McpError::Protocol(format!("refactor suggest failed: {e:#}"))
+                    })?;
                 let total = suggestions.len();
                 let items: Vec<JsonValue> = suggestions
                     .into_iter()

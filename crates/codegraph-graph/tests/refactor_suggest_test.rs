@@ -55,7 +55,11 @@ impl Db {
         )
         .unwrap();
         let root = dir.path().to_path_buf();
-        Self { _dir: dir, conn, root }
+        Self {
+            _dir: dir,
+            conn,
+            root,
+        }
     }
 
     fn path(&self, rel: &str) -> String {
