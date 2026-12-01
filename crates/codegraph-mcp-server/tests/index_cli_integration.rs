@@ -151,6 +151,7 @@ fn legacy_inference_settings_are_ignored_by_config_and_indexing() {
     assert_eq!(stats["inference_texts"], 0);
 }
 
+#[cfg(unix)]
 #[test]
 fn broken_rustup_shim_is_reported_before_parsing_even_for_another_project() {
     use std::os::unix::fs::PermissionsExt;

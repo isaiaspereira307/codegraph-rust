@@ -54,6 +54,8 @@ codegraph-mcp = { path = "../codegraph-mcp" }
 tracing-appender = { workspace = true }
 dirs = "7.0.0"
 dotenv = "0.15.0"
+
+[target.'cfg(unix)'.dependencies]
 nix = { version = "0.31.3", features = ["process", "signal"] }
 
 [dev-dependencies]

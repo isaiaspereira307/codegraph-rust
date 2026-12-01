@@ -1,7 +1,9 @@
 use crate::error::Result;
 use anyhow::Context;
 use dashmap::DashMap;
+#[cfg(unix)]
 use nix::sys::signal::{self, Signal};
+#[cfg(unix)]
 use nix::unistd::Pid;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -288,37 +290,87 @@ impl ProcessManager {
     }
 
     fn is_process_running(&self, pid: u32) -> Result<bool> {
+        #[cfg(unix)]
         match signal::kill(Pid::from_raw(pid as i32), None) {
             Ok(_) => Ok(true),
             Err(nix::errno::Errno::ESRCH) => Ok(false),
             Err(e) => Err(anyhow::anyhow!("Failed to check process: {}", e).into()),
         }
+        #[cfg(windows)]
+        {
+            let out = Command::new("tasklist")
+                .args(["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"])
+                .output()
+                .context("Failed to run tasklist")?;
+            Ok(String::from_utf8_lossy(&out.stdout).contains(&pid.to_string()))
+        }
+        #[cfg(not(any(unix, windows)))]
+        Err(anyhow!("Process check is not supported on this platform").into())
     }
 
     fn graceful_shutdown(&self, pid: u32) -> Result<()> {
-        info!("Sending SIGTERM to process {}", pid);
-        signal::kill(Pid::from_raw(pid as i32), Signal::SIGTERM)
-            .context("Failed to send SIGTERM")?;
+        #[cfg(unix)]
+        {
+            info!("Sending SIGTERM to process {}", pid);
+            signal::kill(Pid::from_raw(pid as i32), Signal::SIGTERM)
+                .context("Failed to send SIGTERM")?;
 
-        // Wait for process to terminate
-        std::thread::sleep(std::time::Duration::from_secs(5));
+            // Wait for process to terminate
+            std::thread::sleep(std::time::Duration::from_secs(5));
 
-        if self.is_process_running(pid)? {
-            warn!(
-                "Process {} did not terminate gracefully, sending SIGKILL",
-                pid
-            );
-            self.force_kill(pid)?;
+            if self.is_process_running(pid)? {
+                warn!(
+                    "Process {} did not terminate gracefully, sending SIGKILL",
+                    pid
+                );
+                self.force_kill(pid)?;
+            }
+
+            Ok(())
         }
+        #[cfg(windows)]
+        {
+            info!("Terminating process {}", pid);
+            let _ = Command::new("taskkill")
+                .args(["/PID", &pid.to_string()])
+                .status();
+            // Wait for process to terminate
+            std::thread::sleep(std::time::Duration::from_secs(5));
 
-        Ok(())
+            if self.is_process_running(pid)? {
+                warn!("Process {} did not terminate gracefully, killing", pid);
+                self.force_kill(pid)?;
+            }
+
+            Ok(())
+        }
+        #[cfg(not(any(unix, windows)))]
+        {
+            Err(anyhow!("Process shutdown is not supported on this platform").into())
+        }
     }
 
     fn force_kill(&self, pid: u32) -> Result<()> {
-        info!("Sending SIGKILL to process {}", pid);
-        signal::kill(Pid::from_raw(pid as i32), Signal::SIGKILL)
-            .context("Failed to send SIGKILL")?;
-        Ok(())
+        #[cfg(unix)]
+        {
+            info!("Sending SIGKILL to process {}", pid);
+            signal::kill(Pid::from_raw(pid as i32), Signal::SIGKILL)
+                .context("Failed to send SIGKILL")?;
+            Ok(())
+        }
+        #[cfg(windows)]
+        {
+            info!("Force killing process {}", pid);
+            Command::new("taskkill")
+                .args(["/PID", &pid.to_string(), "/F", "/T"])
+                .status()
+                .context("Failed to run taskkill")?;
+            Ok(())
+        }
+        #[cfg(not(any(unix, windows)))]
+        {
+            Err(anyhow!("Force kill is not supported on this platform").into())
+        }
     }
 
     pub async fn cleanup(&self) -> Result<()> {

@@ -33,7 +33,6 @@ schemars = { workspace = true }
 lru = { workspace = true }
 atty = { workspace = true }
 rustc-demangle = "0.1.28"
-symbolic-demangle = "13.9.0"
 syn = { version = "3.0.6", features = ["parsing"] }
 
 # CLI dependencies
@@ -42,7 +41,6 @@ colored = { workspace = true }
 indicatif = { workspace = true }
 dirs = "7.0.0"
 dotenv = "0.15.0"
-nix = { version = "0.31.3", features = ["fs", "process", "signal"] }
 notify = "8.2.0"
 walkdir = "2.5.0"
 regex = { workspace = true }
@@ -66,6 +64,12 @@ tokenizers = { workspace = true }  # Qwen2.5-Coder tokenizer for accurate token 
 
 codegraph-mcp-core = { path = "../codegraph-mcp-core" }
 unicode-bom = "2.0.3"
+
+[target.'cfg(not(windows))'.dependencies]
+symbolic-demangle = "13.9.0"
+
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.31.3", features = ["fs", "process", "signal"] }
 
 [dev-dependencies]
 tempfile = { workspace = true }

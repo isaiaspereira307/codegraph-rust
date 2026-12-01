@@ -24,6 +24,7 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+#[cfg(not(windows))]
 use symbolic_demangle::demangle;
 use syn::{Path as SynPath, PathArguments, parse_str as parse_syn_path};
 use tokio::fs as tokio_fs;
@@ -2443,12 +2444,17 @@ impl ProjectIndexer {
     }
 
     fn normalize_rust_symbol(target: &str) -> Vec<String> {
-        // Demangle if possible (rustc, then Symbolic as fallback to strip hashes)
+        // Demangle if possible (rustc, then Symbolic as fallback to strip hashes).
+        // symbolic-demangle needs a C++ toolchain to build, so Windows keeps the
+        // rustc-demangle result only (documented divergence, no C++ demangling).
         let demangled = try_demangle(target)
             .map(|d| d.to_string())
             .unwrap_or_else(|_| target.to_string());
 
+        #[cfg(not(windows))]
         let symbolic = demangle(&demangled).into_owned();
+        #[cfg(windows)]
+        let symbolic = demangled.clone();
 
         let mut out = Vec::new();
 

@@ -2414,7 +2414,9 @@ mod cli_command_tests {
 
 #[cfg(feature = "daemon")]
 async fn handle_daemon_stop(path: PathBuf) -> Result<()> {
+    #[cfg(unix)]
     use nix::sys::signal::{Signal, kill};
+    #[cfg(unix)]
     use nix::unistd::Pid;
 
     let project_root = std::fs::canonicalize(&path)
@@ -2431,7 +2433,11 @@ async fn handle_daemon_stop(path: PathBuf) -> Result<()> {
             );
 
             // Send SIGTERM
+            #[cfg(unix)]
             let pid = Pid::from_raw(pid as i32);
+            #[cfg(windows)]
+            let _ = &pid_file;
+            #[cfg(unix)]
             match kill(pid, Signal::SIGTERM) {
                 Ok(_) => {
                     println!("{}", "✅ Stop signal sent successfully".green());
@@ -2451,6 +2457,25 @@ async fn handle_daemon_stop(path: PathBuf) -> Result<()> {
                 Err(e) => {
                     anyhow::bail!("Failed to send stop signal: {}", e);
                 }
+            }
+            #[cfg(windows)]
+            {
+                println!("{}", "🛑 Sending stop request to daemon...".yellow());
+                match std::process::Command::new("taskkill")
+                    .args(["/PID", &pid.to_string(), "/T"])
+                    .status()
+                {
+                    Ok(status) if status.success() => {
+                        println!("{}", "✅ Daemon stopped".green());
+                    }
+                    _ => {
+                        anyhow::bail!("Failed to stop daemon process");
+                    }
+                }
+            }
+            #[cfg(not(any(unix, windows)))]
+            {
+                anyhow::bail!("Stopping the daemon is not supported on this platform");
             }
         }
         None => {
