@@ -66,11 +66,25 @@ async fn dead_code_response_matches_crg_shape() {
     let resp = fx.call(json!({"mode":"dead_code"})).await;
     let r = &resp["result"];
     assert_eq!(r["status"], "ok");
-    assert!(r["summary"].as_str().unwrap().starts_with("Found 3 dead code symbol(s)"));
+    assert!(
+        r["summary"]
+            .as_str()
+            .unwrap()
+            .starts_with("Found 3 dead code symbol(s)")
+    );
     let items = r["dead_code"].as_array().unwrap();
     assert_eq!(items.len(), 3);
     let first = &items[0];
-    for k in ["name","qualified_name","kind","file","file_path","relative_path","line","language"] {
+    for k in [
+        "name",
+        "qualified_name",
+        "kind",
+        "file",
+        "file_path",
+        "relative_path",
+        "line",
+        "language",
+    ] {
         assert!(first.get(k).is_some(), "missing {k}");
     }
     assert_eq!(r["total"], 3);
@@ -91,10 +105,20 @@ async fn max_results_truncates_response_only() {
 #[tokio::test]
 async fn minimal_projects_fields() {
     let fx = Fixture::new().await;
-    let resp = fx.call(json!({"mode":"dead_code","detail_level":"minimal"})).await;
+    let resp = fx
+        .call(json!({"mode":"dead_code","detail_level":"minimal"}))
+        .await;
     let first = &resp["result"]["dead_code"][0];
     let keys: std::collections::BTreeSet<_> = first.as_object().unwrap().keys().cloned().collect();
-    assert_eq!(keys, std::collections::BTreeSet::from(["kind".into(),"line".into(),"name".into(),"relative_path".into()]));
+    assert_eq!(
+        keys,
+        std::collections::BTreeSet::from([
+            "kind".into(),
+            "line".into(),
+            "name".into(),
+            "relative_path".into()
+        ])
+    );
 }
 
 #[tokio::test]
@@ -103,23 +127,43 @@ async fn invalid_mode_is_an_error() {
     let resp = fx.call(json!({"mode":"bogus"})).await;
     let r = &resp["result"];
     assert_eq!(r["status"], "error");
-    assert!(r["error"].as_str().unwrap().contains("Invalid mode 'bogus'"));
+    assert!(
+        r["error"]
+            .as_str()
+            .unwrap()
+            .contains("Invalid mode 'bogus'")
+    );
 }
 
 #[tokio::test]
 async fn rename_not_available_yet() {
     let fx = Fixture::new().await;
     let missing = fx.call(json!({"mode":"rename"})).await;
-    assert_eq!(missing["result"]["error"], "rename mode requires both old_name and new_name.");
-    let not_yet = fx.call(json!({"mode":"rename","old_name":"a","new_name":"b"})).await;
-    assert_eq!(not_yet["result"]["error"], "rename mode is not available yet");
+    assert_eq!(
+        missing["result"]["error"],
+        "rename mode requires both old_name and new_name."
+    );
+    let not_yet = fx
+        .call(json!({"mode":"rename","old_name":"a","new_name":"b"}))
+        .await;
+    assert_eq!(
+        not_yet["result"]["error"],
+        "rename mode is not available yet"
+    );
 }
 
 #[tokio::test]
 async fn foreign_repo_root_is_rejected() {
     let fx = Fixture::new().await;
-    let resp = fx.call(json!({"mode":"dead_code","repo_root":"/tmp/not-the-project"})).await;
+    let resp = fx
+        .call(json!({"mode":"dead_code","repo_root":"/tmp/not-the-project"}))
+        .await;
     let r = &resp["result"];
     assert_eq!(r["status"], "error");
-    assert!(r["error"].as_str().unwrap().contains("not the served project root"));
+    assert!(
+        r["error"]
+            .as_str()
+            .unwrap()
+            .contains("not the served project root")
+    );
 }

@@ -1,0 +1,330 @@
+{
+  "dead_code": [
+    {
+      "file": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+      "file_path": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+      "kind": "Class",
+      "language": "rust",
+      "line": 31,
+      "name": "Local",
+      "qualified_name": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs::Local",
+      "relative_path": "rust-imports/app/src/main.rs"
+    },
+    {
+      "file": "/tmp/cgviz.SVKXpt/rust-imports/app/src/config.rs",
+      "file_path": "/tmp/cgviz.SVKXpt/rust-imports/app/src/config.rs",
+      "kind": "Class",
+      "language": "rust",
+      "line": 1,
+      "name": "Tr",
+      "qualified_name": "/tmp/cgviz.SVKXpt/rust-imports/app/src/config.rs::Tr",
+      "relative_path": "rust-imports/app/src/config.rs"
+    },
+    {
+      "file": "/tmp/cgviz.SVKXpt/python/app/util.py",
+      "file_path": "/tmp/cgviz.SVKXpt/python/app/util.py",
+      "kind": "Function",
+      "language": "python",
+      "line": 5,
+      "name": "other",
+      "qualified_name": "/tmp/cgviz.SVKXpt/python/app/util.py::other",
+      "relative_path": "python/app/util.py"
+    },
+    {
+      "file": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "file_path": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "kind": "Function",
+      "language": "python",
+      "line": 90,
+      "name": "guarded",
+      "qualified_name": "/tmp/cgviz.SVKXpt/python/app/core.py::guarded",
+      "relative_path": "python/app/core.py"
+    },
+    {
+      "file": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "file_path": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "kind": "Function",
+      "language": "python",
+      "line": 103,
+      "name": "decorated",
+      "qualified_name": "/tmp/cgviz.SVKXpt/python/app/core.py::decorated",
+      "relative_path": "python/app/core.py"
+    },
+    {
+      "file": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "file_path": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "kind": "Function",
+      "language": "python",
+      "line": 107,
+      "name": "chained",
+      "qualified_name": "/tmp/cgviz.SVKXpt/python/app/core.py::chained",
+      "relative_path": "python/app/core.py"
+    },
+    {
+      "file": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "file_path": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "kind": "Function",
+      "language": "python",
+      "line": 53,
+      "name": "uses_callbacks",
+      "qualified_name": "/tmp/cgviz.SVKXpt/python/app/core.py::uses_callbacks",
+      "relative_path": "python/app/core.py"
+    },
+    {
+      "file": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "file_path": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "kind": "Function",
+      "language": "python",
+      "line": 111,
+      "name": "calls_on_call",
+      "qualified_name": "/tmp/cgviz.SVKXpt/python/app/core.py::calls_on_call",
+      "relative_path": "python/app/core.py"
+    },
+    {
+      "file": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "file_path": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "kind": "Function",
+      "language": "python",
+      "line": 63,
+      "name": "sort_key",
+      "qualified_name": "/tmp/cgviz.SVKXpt/python/app/core.py::sort_key",
+      "relative_path": "python/app/core.py"
+    },
+    {
+      "file": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "file_path": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "kind": "Function",
+      "language": "python",
+      "line": 75,
+      "name": "outer",
+      "qualified_name": "/tmp/cgviz.SVKXpt/python/app/core.py::outer",
+      "relative_path": "python/app/core.py"
+    },
+    {
+      "file": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "file_path": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "kind": "Function",
+      "language": "python",
+      "line": 97,
+      "name": "annotated",
+      "qualified_name": "/tmp/cgviz.SVKXpt/python/app/core.py::annotated",
+      "relative_path": "python/app/core.py"
+    },
+    {
+      "file": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+      "file_path": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+      "kind": "Function",
+      "language": "rust",
+      "line": 37,
+      "name": "typed_receiver",
+      "qualified_name": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs::typed_receiver",
+      "relative_path": "rust-imports/app/src/main.rs"
+    },
+    {
+      "file": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+      "file_path": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+      "kind": "Function",
+      "language": "rust",
+      "line": 27,
+      "name": "show",
+      "qualified_name": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs::show",
+      "relative_path": "rust-imports/app/src/main.rs"
+    },
+    {
+      "file": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "file_path": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "kind": "Function",
+      "language": "python",
+      "line": 82,
+      "name": "aio",
+      "qualified_name": "/tmp/cgviz.SVKXpt/python/app/core.py::aio",
+      "relative_path": "python/app/core.py"
+    },
+    {
+      "file": "/tmp/cgviz.SVKXpt/python/pkg/a.py",
+      "file_path": "/tmp/cgviz.SVKXpt/python/pkg/a.py",
+      "kind": "Function",
+      "language": "python",
+      "line": 21,
+      "name": "m",
+      "qualified_name": "/tmp/cgviz.SVKXpt/python/pkg/a.py::K.m",
+      "relative_path": "python/pkg/a.py"
+    },
+    {
+      "file": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+      "file_path": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+      "kind": "Function",
+      "language": "rust",
+      "line": 42,
+      "name": "wildcard_use",
+      "qualified_name": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs::wildcard_use",
+      "relative_path": "rust-imports/app/src/main.rs"
+    },
+    {
+      "file": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "file_path": "/tmp/cgviz.SVKXpt/python/app/core.py",
+      "kind": "Function",
+      "language": "python",
+      "line": 49,
+      "name": "go",
+      "qualified_name": "/tmp/cgviz.SVKXpt/python/app/core.py::Inner.go",
+      "relative_path": "python/app/core.py"
+    },
+    {
+      "file": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+      "file_path": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs",
+      "kind": "Function",
+      "language": "rust",
+      "line": 46,
+      "name": "super_above_root",
+      "qualified_name": "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs::super_above_root",
+      "relative_path": "rust-imports/app/src/main.rs"
+    }
+  ],
+  "suggest": [
+    {
+      "description": "Remove unused class 'Local'",
+      "rationale": "No callers, no test references, no importers, not an entry point.",
+      "symbols": [
+        "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs::Local"
+      ],
+      "type": "remove"
+    },
+    {
+      "description": "Remove unused class 'Tr'",
+      "rationale": "No callers, no test references, no importers, not an entry point.",
+      "symbols": [
+        "/tmp/cgviz.SVKXpt/rust-imports/app/src/config.rs::Tr"
+      ],
+      "type": "remove"
+    },
+    {
+      "description": "Remove unused function 'other'",
+      "rationale": "No callers, no test references, no importers, not an entry point.",
+      "symbols": [
+        "/tmp/cgviz.SVKXpt/python/app/util.py::other"
+      ],
+      "type": "remove"
+    },
+    {
+      "description": "Remove unused function 'guarded'",
+      "rationale": "No callers, no test references, no importers, not an entry point.",
+      "symbols": [
+        "/tmp/cgviz.SVKXpt/python/app/core.py::guarded"
+      ],
+      "type": "remove"
+    },
+    {
+      "description": "Remove unused function 'decorated'",
+      "rationale": "No callers, no test references, no importers, not an entry point.",
+      "symbols": [
+        "/tmp/cgviz.SVKXpt/python/app/core.py::decorated"
+      ],
+      "type": "remove"
+    },
+    {
+      "description": "Remove unused function 'chained'",
+      "rationale": "No callers, no test references, no importers, not an entry point.",
+      "symbols": [
+        "/tmp/cgviz.SVKXpt/python/app/core.py::chained"
+      ],
+      "type": "remove"
+    },
+    {
+      "description": "Remove unused function 'uses_callbacks'",
+      "rationale": "No callers, no test references, no importers, not an entry point.",
+      "symbols": [
+        "/tmp/cgviz.SVKXpt/python/app/core.py::uses_callbacks"
+      ],
+      "type": "remove"
+    },
+    {
+      "description": "Remove unused function 'calls_on_call'",
+      "rationale": "No callers, no test references, no importers, not an entry point.",
+      "symbols": [
+        "/tmp/cgviz.SVKXpt/python/app/core.py::calls_on_call"
+      ],
+      "type": "remove"
+    },
+    {
+      "description": "Remove unused function 'sort_key'",
+      "rationale": "No callers, no test references, no importers, not an entry point.",
+      "symbols": [
+        "/tmp/cgviz.SVKXpt/python/app/core.py::sort_key"
+      ],
+      "type": "remove"
+    },
+    {
+      "description": "Remove unused function 'outer'",
+      "rationale": "No callers, no test references, no importers, not an entry point.",
+      "symbols": [
+        "/tmp/cgviz.SVKXpt/python/app/core.py::outer"
+      ],
+      "type": "remove"
+    },
+    {
+      "description": "Remove unused function 'annotated'",
+      "rationale": "No callers, no test references, no importers, not an entry point.",
+      "symbols": [
+        "/tmp/cgviz.SVKXpt/python/app/core.py::annotated"
+      ],
+      "type": "remove"
+    },
+    {
+      "description": "Remove unused function 'typed_receiver'",
+      "rationale": "No callers, no test references, no importers, not an entry point.",
+      "symbols": [
+        "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs::typed_receiver"
+      ],
+      "type": "remove"
+    },
+    {
+      "description": "Remove unused function 'show'",
+      "rationale": "No callers, no test references, no importers, not an entry point.",
+      "symbols": [
+        "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs::show"
+      ],
+      "type": "remove"
+    },
+    {
+      "description": "Remove unused function 'aio'",
+      "rationale": "No callers, no test references, no importers, not an entry point.",
+      "symbols": [
+        "/tmp/cgviz.SVKXpt/python/app/core.py::aio"
+      ],
+      "type": "remove"
+    },
+    {
+      "description": "Remove unused function 'm'",
+      "rationale": "No callers, no test references, no importers, not an entry point.",
+      "symbols": [
+        "/tmp/cgviz.SVKXpt/python/pkg/a.py::K.m"
+      ],
+      "type": "remove"
+    },
+    {
+      "description": "Remove unused function 'wildcard_use'",
+      "rationale": "No callers, no test references, no importers, not an entry point.",
+      "symbols": [
+        "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs::wildcard_use"
+      ],
+      "type": "remove"
+    },
+    {
+      "description": "Remove unused function 'go'",
+      "rationale": "No callers, no test references, no importers, not an entry point.",
+      "symbols": [
+        "/tmp/cgviz.SVKXpt/python/app/core.py::Inner.go"
+      ],
+      "type": "remove"
+    },
+    {
+      "description": "Remove unused function 'super_above_root'",
+      "rationale": "No callers, no test references, no importers, not an entry point.",
+      "symbols": [
+        "/tmp/cgviz.SVKXpt/rust-imports/app/src/main.rs::super_above_root"
+      ],
+      "type": "remove"
+    }
+  ]
+}
