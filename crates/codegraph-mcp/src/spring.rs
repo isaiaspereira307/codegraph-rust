@@ -252,6 +252,9 @@ pub(crate) fn resolve_spring_di_calls(nodes: &[CodeNode], edges: &mut [EdgeRelat
 
 /// Rebuilds publisher-to-listener CALLS from the project-wide `PUBLISHES`/`HANDLES` edges that
 /// point at the same virtual `event::` node, as CRG's `event_resolver` does after a build.
+/// One Spring event publisher site: the publishing node, its file, line and edge span.
+type EventPublisher = (NodeId, String, u32, Option<Span>);
+
 /// The derived edges point at the listener's qualified name so the normal symbol resolution
 /// binds them like any other call; they are stamped for idempotent reindexing.
 pub(crate) fn resolve_spring_events(
@@ -270,7 +273,7 @@ pub(crate) fn resolve_spring_events(
     };
 
     let by_id: HashMap<NodeId, &CodeNode> = nodes.iter().map(|node| (node.id, node)).collect();
-    let mut publishers: HashMap<String, Vec<(NodeId, String, u32, Option<Span>)>> = HashMap::new();
+    let mut publishers: HashMap<String, Vec<EventPublisher>> = HashMap::new();
     let mut listeners: HashMap<String, Vec<NodeId>> = HashMap::new();
     for edge in edges.iter() {
         if !is_event(&edge.edge_type) || !edge.to.starts_with("event::") {

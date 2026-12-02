@@ -148,7 +148,7 @@ impl TreeSitterParser {
 
         // Sort by size desc to reduce tail latency (schedule big files first)
         let mut sized_files = sized_files;
-        sized_files.sort_by(|a, b| b.1.cmp(&a.1));
+        sized_files.sort_by_key(|f| std::cmp::Reverse(f.1));
 
         let files: Vec<std::path::PathBuf> = sized_files.into_iter().map(|(p, _)| p).collect();
         let total_files = files.len();
@@ -267,7 +267,7 @@ impl TreeSitterParser {
 
         // Sort by size desc to reduce tail latency (schedule big files first)
         let mut sized_files = sized_files;
-        sized_files.sort_by(|a, b| b.1.cmp(&a.1));
+        sized_files.sort_by_key(|f| std::cmp::Reverse(f.1));
 
         let files: Vec<PathBuf> = sized_files.into_iter().map(|(p, _)| p).collect();
         let total_files = files.len();
@@ -364,25 +364,23 @@ impl TreeSitterParser {
 
     async fn parse_file_with_caching(&self, file_path: &str) -> Result<(Vec<CodeNode>, usize)> {
         let path = Path::new(file_path);
-        let metadata = fs::metadata(path)
-            .await
-            .map_err(|e| CodeGraphError::Io(e))?;
-        let last_modified = metadata.modified().map_err(|e| CodeGraphError::Io(e))?;
+        let metadata = fs::metadata(path).await.map_err(CodeGraphError::Io)?;
+        let last_modified = metadata.modified().map_err(CodeGraphError::Io)?;
 
         // Check cache first
-        if let Some(cached) = self.parsed_cache.get(file_path) {
-            if cached.last_modified == last_modified {
-                debug!("Using cached parse result for {}", file_path);
-                if let Some(tree) = &cached.tree {
-                    let mut visitor = AstVisitor::new(
-                        cached.language.clone(),
-                        file_path.to_string(),
-                        cached.content.clone(),
-                    );
-                    visitor.visit(tree.root_node());
-                    let line_count = cached.content.lines().count();
-                    return Ok((visitor.nodes, line_count));
-                }
+        if let Some(cached) = self.parsed_cache.get(file_path)
+            && cached.last_modified == last_modified
+        {
+            debug!("Using cached parse result for {}", file_path);
+            if let Some(tree) = &cached.tree {
+                let mut visitor = AstVisitor::new(
+                    cached.language.clone(),
+                    file_path.to_string(),
+                    cached.content.clone(),
+                );
+                visitor.visit(tree.root_node());
+                let line_count = cached.content.lines().count();
+                return Ok((visitor.nodes, line_count));
             }
         }
 
@@ -396,7 +394,7 @@ impl TreeSitterParser {
                     .registry
                     .detect_language(file_path)
                     .unwrap_or(Language::Other("unknown".to_string()));
-                let content_hash = codegraph_core::hex_digest(&sha2::Sha256::digest(&content));
+                let content_hash = codegraph_core::hex_digest(&sha2::Sha256::digest(content));
 
                 // Enable tree caching for better performance
                 let cached_tree = if content.len() < 500_000 {
@@ -405,13 +403,11 @@ impl TreeSitterParser {
                     if let Ok((nodes, _, _)) = &result {
                         if !nodes.is_empty() {
                             // Parse again just for caching (small performance cost for future gains)
-                            let mut cache_parser = self
-                                .registry
-                                .create_parser(&language)
-                                .unwrap_or_else(|| tree_sitter::Parser::new());
+                            let mut cache_parser =
+                                self.registry.create_parser(&language).unwrap_or_default();
                             if let Some(config) = self.registry.get_config(&language) {
                                 if cache_parser.set_language(&config.language).is_ok() {
-                                    cache_parser.parse(&content, None)
+                                    cache_parser.parse(content, None)
                                 } else {
                                     None
                                 }
@@ -455,7 +451,7 @@ impl TreeSitterParser {
 
         let content = read_file_to_string(file_path)
             .await
-            .map_err(|e| CodeGraphError::Io(e))?;
+            .map_err(CodeGraphError::Io)?;
 
         let line_count = content.lines().count();
         let nodes = self
@@ -581,7 +577,7 @@ impl TreeSitterParser {
 
         let content = read_file_to_string(file_path)
             .await
-            .map_err(|e| CodeGraphError::Io(e))?;
+            .map_err(CodeGraphError::Io)?;
 
         self.parse_content_with_unified_extraction(&content, file_path, language)
             .await
@@ -792,6 +788,12 @@ impl TreeSitterParser {
                 )))
             }
         }
+    }
+}
+
+impl Default for TreeSitterParser {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

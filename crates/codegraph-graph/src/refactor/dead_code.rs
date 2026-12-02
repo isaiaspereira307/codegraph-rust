@@ -380,9 +380,8 @@ fn load_edge_evidence(conn: &Connection, candidates: &[NodeRow]) -> Result<EdgeE
                     }
                     let end_char = i;
                     let start_min = end_char.saturating_sub(max_class_name_length);
-                    for start_char in start_min..end_char {
-                        let start_byte = chars[start_char].0;
-                        let candidate = &lowered_target[start_byte..*byte_end];
+                    for (start_byte, _) in chars[start_min..end_char].iter() {
+                        let candidate = &lowered_target[*start_byte..*byte_end];
                         if class_names.contains(candidate) {
                             member_call_names.insert(candidate.to_string());
                         }
@@ -486,11 +485,10 @@ fn is_plausible_caller(
         } else {
             imp_target.as_str()
         };
-        if imp_path.ends_with("/__init__.py") {
-            let imp_dir = &imp_path[..imp_path.len() - "/__init__.py".len()];
-            if node_file.starts_with(&format!("{imp_dir}/")) {
-                return true;
-            }
+        if let Some(imp_dir) = imp_path.strip_suffix("/__init__.py")
+            && node_file.starts_with(&format!("{imp_dir}/"))
+        {
+            return true;
         }
         if imp_path.starts_with(node_file) || node_file.starts_with(&format!("{imp_path}/")) {
             return true;
@@ -502,11 +500,10 @@ fn is_plausible_caller(
                 } else {
                     imp2.as_str()
                 };
-                if imp2_path.ends_with("/__init__.py") {
-                    let imp2_dir = &imp2_path[..imp2_path.len() - "/__init__.py".len()];
-                    if node_file.starts_with(&format!("{imp2_dir}/")) {
-                        return true;
-                    }
+                if let Some(imp2_dir) = imp2_path.strip_suffix("/__init__.py")
+                    && node_file.starts_with(&format!("{imp2_dir}/"))
+                {
+                    return true;
                 }
                 if imp2_path.starts_with(node_file)
                     || node_file.starts_with(&format!("{imp2_path}/"))
@@ -560,10 +557,10 @@ pub fn find_dead_code(
         if node.name == "constructor" && node.parent_name.is_some() {
             continue;
         }
-        if node.is_test || in_test_file(&node.file_path, root) {
-            if MOCK_NAME_RE.is_match(&node.name) {
-                continue;
-            }
+        if (node.is_test || in_test_file(&node.file_path, root))
+            && MOCK_NAME_RE.is_match(&node.name)
+        {
+            continue;
         }
         if extra_str(&node.extra, "verilog_kind").is_some() {
             continue;
@@ -623,24 +620,23 @@ pub fn find_dead_code(
         if node.kind == "Function" && is_framework_class {
             continue;
         }
-        if node.kind == "Function" {
-            if let Some(parent) = node.parent_name.as_deref() {
-                if CDK_CLASS_SUFFIXES.iter().any(|s| parent.ends_with(s)) {
-                    continue;
-                }
-            }
+        if node.kind == "Function"
+            && let Some(parent) = node.parent_name.as_deref()
+            && CDK_CLASS_SUFFIXES.iter().any(|s| parent.ends_with(s))
+        {
+            continue;
         }
         if !decorators.is_empty() {
-            if node.kind == "Function" || node.kind == "Test" {
-                if decorators.iter().any(|d| {
+            if (node.kind == "Function" || node.kind == "Test")
+                && decorators.iter().any(|d| {
                     matches!(
                         d.as_str(),
                         "property" | "abstractmethod" | "classmethod" | "staticmethod"
                     ) || d.ends_with(".abstractmethod")
                         || d.starts_with("HostListener")
-                }) {
-                    continue;
-                }
+                })
+            {
+                continue;
             }
             if node.kind == "Class" && decorators.iter().any(|d| d.contains("dataclass")) {
                 continue;
@@ -695,12 +691,12 @@ pub fn find_dead_code(
             .get(&node.qualified_name)
             .cloned()
             .unwrap_or_default();
-        if !incoming.contains("CALLS") {
-            if let Some(parent) = node.parent_name.as_deref() {
-                let class_qn = format!("{parent}::{}", node.name);
-                if let Some(kinds) = ev.incoming_kinds.get(&class_qn) {
-                    incoming.extend(kinds.iter().cloned());
-                }
+        if !incoming.contains("CALLS")
+            && let Some(parent) = node.parent_name.as_deref()
+        {
+            let class_qn = format!("{parent}::{}", node.name);
+            if let Some(kinds) = ev.incoming_kinds.get(&class_qn) {
+                incoming.extend(kinds.iter().cloned());
             }
         }
         if !incoming.contains("CALLS") {
@@ -723,21 +719,17 @@ pub fn find_dead_code(
             .tested_files
             .get(&node.qualified_name)
             .is_some_and(|s| !s.is_empty());
-        if !outgoing_tb {
-            if let Some(parent) = node.parent_name.as_deref() {
-                let class_qn = format!("{parent}::{}", node.name);
-                outgoing_tb = ev
-                    .tested_files
-                    .get(&class_qn)
-                    .is_some_and(|s| !s.is_empty());
-            }
+        if !outgoing_tb && let Some(parent) = node.parent_name.as_deref() {
+            let class_qn = format!("{parent}::{}", node.name);
+            outgoing_tb = ev
+                .tested_files
+                .get(&class_qn)
+                .is_some_and(|s| !s.is_empty());
         }
-        if !outgoing_tb {
-            if let Some(files) = ev.tested_files.get(&node.name) {
-                outgoing_tb = files.iter().any(|f| {
-                    is_plausible_caller(f, &node.file_path, &node.name, &ev, &name_counts, root)
-                });
-            }
+        if !outgoing_tb && let Some(files) = ev.tested_files.get(&node.name) {
+            outgoing_tb = files.iter().any(|f| {
+                is_plausible_caller(f, &node.file_path, &node.name, &ev, &name_counts, root)
+            });
         }
 
         if node.kind == "Class" && !incoming.contains("INHERITS") {
@@ -761,10 +753,9 @@ pub fn find_dead_code(
 
         let no_refs =
             !(has_callers || has_test_refs || has_importers || has_references || has_subclasses);
-        if node.kind == "Class" && no_refs {
-            if ev.member_call_names.contains(&ascii_fold(&node.name)) {
-                has_callers = true;
-            }
+        if node.kind == "Class" && no_refs && ev.member_call_names.contains(&ascii_fold(&node.name))
+        {
+            has_callers = true;
         }
 
         if !(has_callers || has_test_refs || has_importers || has_references || has_subclasses) {

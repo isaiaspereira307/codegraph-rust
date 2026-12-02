@@ -103,22 +103,6 @@ fn matches_entry_name(node: &AnalysisNode) -> bool {
     matches_entry_name_for(&node.name, node.language.as_deref())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn override_decorator_matches_java_spellings_only() {
-        let d = |s: &str| vec![s.to_string()];
-        assert!(has_override_decorator(&d("Override")));
-        assert!(has_override_decorator(&d("java.lang.Override")));
-        assert!(!has_override_decorator(&d("Overrides")));
-        assert!(!has_override_decorator(&d("x.Override")));
-        assert!(matches_entry_name_for("register", Some("php")));
-        assert!(!matches_entry_name_for("register", Some("python")));
-    }
-}
-
 /// Indices (in `g.nodes`, canonical order, no repeats) of the Function/Test nodes that start a flow.
 pub fn detect_entry_points(g: &AnalysisGraph, include_tests: bool) -> Vec<usize> {
     let is_file = |qn: &str| g.index_of(qn).is_some_and(|i| g.nodes[i].kind == "File");
@@ -156,4 +140,20 @@ pub fn detect_entry_points(g: &AnalysisGraph, include_tests: bool) -> Vec<usize>
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn override_decorator_matches_java_spellings_only() {
+        let d = |s: &str| vec![s.to_string()];
+        assert!(has_override_decorator(&d("Override")));
+        assert!(has_override_decorator(&d("java.lang.Override")));
+        assert!(!has_override_decorator(&d("Overrides")));
+        assert!(!has_override_decorator(&d("x.Override")));
+        assert!(matches_entry_name_for("register", Some("php")));
+        assert!(!matches_entry_name_for("register", Some("python")));
+    }
 }

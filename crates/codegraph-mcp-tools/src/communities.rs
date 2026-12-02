@@ -27,6 +27,9 @@ pub fn cap_members(community: &mut JsonValue, max_members: usize) {
 
 /// Communities without member lists, and one row per community pair with its edge count and the
 /// three most common edge kinds (largest first; pairs by count, then by community ids).
+/// Cross-community edge pairs keyed by ordered community ids, with the edge count and kinds.
+type CrossCommunityPairs = BTreeMap<(i64, i64), (usize, Vec<(String, usize)>)>;
+
 pub fn minimal_overview(overview: &ArchitectureOverview) -> JsonValue {
     let communities: Vec<JsonValue> = overview
         .communities
@@ -41,7 +44,7 @@ pub fn minimal_overview(overview: &ArchitectureOverview) -> JsonValue {
         .iter()
         .map(|c| (c.id, c.name.as_str()))
         .collect();
-    let mut pairs: BTreeMap<(i64, i64), (usize, Vec<(String, usize)>)> = BTreeMap::new();
+    let mut pairs: CrossCommunityPairs = BTreeMap::new();
     for e in &overview.cross_community_edges {
         let key = (
             e.source_community.min(e.target_community),
@@ -64,7 +67,7 @@ pub fn minimal_overview(overview: &ArchitectureOverview) -> JsonValue {
     let cross: Vec<JsonValue> = ordered
         .into_iter()
         .map(|((a, b), (count, mut kinds))| {
-            kinds.sort_by(|x, y| y.1.cmp(&x.1));
+            kinds.sort_by_key(|k| std::cmp::Reverse(k.1));
             json!({"source_community": name_of(a), "target_community": name_of(b),
                    "edge_count": count,
                    "top_kinds": kinds.into_iter().take(3).map(|(k, _)| k).collect::<Vec<_>>()})

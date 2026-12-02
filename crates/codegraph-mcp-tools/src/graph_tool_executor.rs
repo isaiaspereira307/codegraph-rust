@@ -583,9 +583,10 @@ impl GraphToolExecutor {
                         .await?
                 }
                 _ => {
-                    return Err(
-                        McpError::Protocol(format!("Tool not implemented: {}", tool_name)).into(),
-                    );
+                    return Err(McpError::Protocol(format!(
+                        "Tool not implemented: {}",
+                        tool_name
+                    )));
                 }
             };
 
@@ -1155,7 +1156,7 @@ impl GraphToolExecutor {
         let node_ids = strings("node_ids");
         let files = strings("files");
         if node_ids.is_empty() && files.is_empty() {
-            return Err(McpError::Protocol("Missing node_ids or files".to_string()).into());
+            return Err(McpError::Protocol("Missing node_ids or files".to_string()));
         }
         let depth = params["depth"].as_i64().unwrap_or(3) as i32;
         let max_nodes = params["max_nodes"].as_i64().unwrap_or(200).clamp(1, 1000) as usize;
@@ -1338,9 +1339,9 @@ impl GraphToolExecutor {
         let limit = params["limit"].as_i64().unwrap_or(20);
         let max_results = params["max_results"].as_i64().unwrap_or(50);
         if limit < 1 || max_results < 1 {
-            return Err(
-                McpError::Protocol("limit and max_results must be at least 1".to_string()).into(),
-            );
+            return Err(McpError::Protocol(
+                "limit and max_results must be at least 1".to_string(),
+            ));
         }
         let repos: Option<Vec<String>> = params["repos"].as_array().map(|a| {
             a.iter()
@@ -1996,6 +1997,16 @@ fn log_tool_call_finish(tool_name: &str, result: &JsonValue) {
     DebugLogger::log_tool_finish(tool_name, result);
 }
 
+/// Result for a call whose `name` matched no node.
+fn no_match(tool: &str, params: &JsonValue) -> JsonValue {
+    json!({
+        "tool": tool,
+        "parameters": { "name": params["name"] },
+        "result": null,
+        "message": "no node matches the given name"
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2301,7 +2312,7 @@ mod tests {
                 }
             }
 
-            fn into_string(&self) -> String {
+            fn contents(&self) -> String {
                 let bytes = self.inner.lock().unwrap().clone();
                 String::from_utf8(bytes).unwrap()
             }
@@ -2343,7 +2354,7 @@ mod tests {
 
         with_default(subscriber, f);
 
-        writer.into_string()
+        writer.contents()
     }
 
     fn insert_node(store: &codegraph_graph::sqlite_store::SqliteGraphStore, name: &str) {
@@ -2479,14 +2490,4 @@ mod tests {
             "{callers}"
         );
     }
-}
-
-/// Result for a call whose `name` matched no node.
-fn no_match(tool: &str, params: &JsonValue) -> JsonValue {
-    json!({
-        "tool": tool,
-        "parameters": { "name": params["name"] },
-        "result": null,
-        "message": "no node matches the given name"
-    })
 }

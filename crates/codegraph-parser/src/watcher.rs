@@ -198,11 +198,11 @@ impl FileSystemWatcher {
 
                 if path.is_dir() {
                     stack.push(path);
-                } else if self.should_track_file(&path) {
-                    if let Ok(metadata) = self.create_file_metadata(&path).await {
-                        let file_id = FileId::from(path.as_path());
-                        self.file_registry.insert(file_id, metadata);
-                    }
+                } else if self.should_track_file(&path)
+                    && let Ok(metadata) = self.create_file_metadata(&path).await
+                {
+                    let file_id = FileId::from(path.as_path());
+                    self.file_registry.insert(file_id, metadata);
                 }
             }
         }
@@ -217,10 +217,10 @@ impl FileSystemWatcher {
         if let Some(globs) = &*self.include_globs.read() {
             return globs.is_match(path);
         }
-        if let Some(extension) = path.extension() {
-            if let Some(ext_str) = extension.to_str() {
-                return self.file_filters.read().contains(ext_str);
-            }
+        if let Some(extension) = path.extension()
+            && let Some(ext_str) = extension.to_str()
+        {
+            return self.file_filters.read().contains(ext_str);
         }
         false
     }
@@ -241,13 +241,13 @@ impl FileSystemWatcher {
                 }
             }
         }
-        if let Some(root) = best_root {
-            if let Some(matcher) = self.ignore_matchers.get(&root) {
-                let is_dir = false; // we only call on files here
-                let m = matcher.matched_path_or_any_parents(path, is_dir);
-                if m.is_ignore() {
-                    return true;
-                }
+        if let Some(root) = best_root
+            && let Some(matcher) = self.ignore_matchers.get(&root)
+        {
+            let is_dir = false; // we only call on files here
+            let m = matcher.matched_path_or_any_parents(path, is_dir);
+            if m.is_ignore() {
+                return true;
             }
         }
         false
@@ -278,6 +278,8 @@ impl FileSystemWatcher {
         })
     }
 
+    // `notify`'s callback signature forces the captured state through as parameters.
+    #[allow(clippy::too_many_arguments)]
     fn handle_fs_event(
         event: Event,
         event_sender: Sender<FileChangeEvent>,
@@ -446,10 +448,10 @@ impl FileSystemWatcher {
         if let Some(globs) = &*include_globs.read() {
             return globs.is_match(path);
         }
-        if let Some(extension) = path.extension() {
-            if let Some(ext_str) = extension.to_str() {
-                return file_filters.read().contains(ext_str);
-            }
+        if let Some(extension) = path.extension()
+            && let Some(ext_str) = extension.to_str()
+        {
+            return file_filters.read().contains(ext_str);
         }
         false
     }
@@ -572,10 +574,7 @@ impl FileSystemWatcher {
             Err(_) => {
                 // No immediate changes, wait a bit
                 tokio::time::sleep(Duration::from_millis(1)).await;
-                match self.event_receiver.try_recv() {
-                    Ok(change) => Some(change),
-                    Err(_) => None,
-                }
+                self.event_receiver.try_recv().ok()
             }
         }
     }

@@ -118,16 +118,16 @@ pub fn collect_source_files_with_config(
             continue;
         }
 
-        if let Some(ref set) = exclude_set {
-            if set.is_match(path) {
-                continue;
-            }
+        if let Some(ref set) = exclude_set
+            && set.is_match(path)
+        {
+            continue;
         }
 
-        if let Some(ref set) = include_set {
-            if !set.is_match(path) {
-                continue;
-            }
+        if let Some(ref set) = include_set
+            && !set.is_match(path)
+        {
+            continue;
         }
 
         // Filter by file extension if languages specified

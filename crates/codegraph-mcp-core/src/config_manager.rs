@@ -209,11 +209,11 @@ impl ConfigManager {
             debug!("Override server host from environment");
         }
 
-        if let Ok(port) = env::var("CODEGRAPH_PORT") {
-            if let Ok(port_num) = port.parse::<u16>() {
-                config.server.port = port_num;
-                debug!("Override server port from environment");
-            }
+        if let Ok(port) = env::var("CODEGRAPH_PORT")
+            && let Ok(port_num) = port.parse::<u16>()
+        {
+            config.server.port = port_num;
+            debug!("Override server port from environment");
         }
 
         if let Ok(log_level) = env::var("RUST_LOG") {
@@ -222,18 +222,18 @@ impl ConfigManager {
         }
 
         // Cache configuration
-        if let Ok(cache_size) = env::var("CODEGRAPH_CACHE_SIZE") {
-            if let Ok(size_num) = cache_size.parse::<usize>() {
-                config.cache.max_entries = size_num;
-                debug!("Override cache size from environment");
-            }
+        if let Ok(cache_size) = env::var("CODEGRAPH_CACHE_SIZE")
+            && let Ok(size_num) = cache_size.parse::<usize>()
+        {
+            config.cache.max_entries = size_num;
+            debug!("Override cache size from environment");
         }
 
-        if let Ok(cache_ttl) = env::var("CODEGRAPH_CACHE_TTL") {
-            if let Ok(ttl_num) = cache_ttl.parse::<u64>() {
-                config.cache.ttl_seconds = ttl_num;
-                debug!("Override cache TTL from environment");
-            }
+        if let Ok(cache_ttl) = env::var("CODEGRAPH_CACHE_TTL")
+            && let Ok(ttl_num) = cache_ttl.parse::<u64>()
+        {
+            config.cache.ttl_seconds = ttl_num;
+            debug!("Override cache TTL from environment");
         }
 
         // Feature flags
@@ -457,12 +457,11 @@ impl ConfigManager {
         {
             if let Ok(content) = std::fs::read_to_string("/proc/meminfo") {
                 for line in content.lines() {
-                    if line.starts_with("MemTotal:") {
-                        if let Some(kb_str) = line.split_whitespace().nth(1) {
-                            if let Ok(kb) = kb_str.parse::<u64>() {
-                                return (kb / 1024 / 1024) as usize;
-                            }
-                        }
+                    if line.starts_with("MemTotal:")
+                        && let Some(kb_str) = line.split_whitespace().nth(1)
+                        && let Ok(kb) = kb_str.parse::<u64>()
+                    {
+                        return (kb / 1024 / 1024) as usize;
                     }
                 }
             }

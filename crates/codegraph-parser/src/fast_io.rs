@@ -51,7 +51,7 @@ pub async fn read_file_to_string(path: &str) -> io::Result<String> {
                 })
             })
             .await
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("join error: {e}")))??;
+            .map_err(|e| io::Error::other(format!("join error: {e}")))??;
 
             return Ok(String::from_utf8_lossy(&bytes).into_owned());
         }
@@ -69,7 +69,7 @@ pub async fn read_file_to_string(path: &str) -> io::Result<String> {
             Ok(String::from_utf8_lossy(mm.as_bytes()).into_owned())
         })
         .await
-        .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("join error: {e}")))
+        .map_err(|e| io::Error::other(format!("join error: {e}")))
         {
             return mapped;
         }

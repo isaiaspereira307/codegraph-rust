@@ -34,10 +34,10 @@ pub fn location_for(node: &Node, file_path: &str) -> Location {
 /// Find first child of a specific kind
 pub fn child_by_kind<'a>(node: &Node<'a>, kind: &str) -> Option<Node<'a>> {
     for i in 0..node.child_count() {
-        if let Some(child) = node.child(i) {
-            if child.kind() == kind {
-                return Some(child);
-            }
+        if let Some(child) = node.child(i)
+            && child.kind() == kind
+        {
+            return Some(child);
         }
     }
     None
@@ -47,17 +47,17 @@ pub fn child_by_kind<'a>(node: &Node<'a>, kind: &str) -> Option<Node<'a>> {
 pub fn children_by_kind<'a>(node: &Node<'a>, kind: &str) -> Vec<Node<'a>> {
     let mut result = Vec::new();
     for i in 0..node.child_count() {
-        if let Some(child) = node.child(i) {
-            if child.kind() == kind {
-                result.push(child);
-            }
+        if let Some(child) = node.child(i)
+            && child.kind() == kind
+        {
+            result.push(child);
         }
     }
     result
 }
 
 /// Get text of a child by field name
-pub fn child_text_by_field<'a>(node: &Node, field_name: &str, content: &'a str) -> Option<String> {
+pub fn child_text_by_field(node: &Node, field_name: &str, content: &str) -> Option<String> {
     node.child_by_field_name(field_name)
         .map(|child| node_text(&child, content).to_string())
 }

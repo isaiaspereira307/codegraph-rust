@@ -505,11 +505,8 @@ impl<'a> Collector<'a> {
         if cursor.goto_first_child() {
             loop {
                 let n = cursor.node();
-                match n.kind() {
-                    "type_parameters" => {
-                        self.collect_type_parameters(n, &mut generics, &mut lifetimes);
-                    }
-                    _ => {}
+                if n.kind() == "type_parameters" {
+                    self.collect_type_parameters(n, &mut generics, &mut lifetimes);
                 }
                 if !cursor.goto_next_sibling() {
                     break;
@@ -716,10 +713,10 @@ impl<'a> Collector<'a> {
             if cursor.goto_first_child() {
                 loop {
                     let param = cursor.node();
-                    if param.kind() == "parameter" {
-                        if let Some(type_node) = param.child_by_field_name("type") {
-                            self.extract_type_references(type_node, from_id, "parameter_type");
-                        }
+                    if param.kind() == "parameter"
+                        && let Some(type_node) = param.child_by_field_name("type")
+                    {
+                        self.extract_type_references(type_node, from_id, "parameter_type");
                     }
                     if !cursor.goto_next_sibling() {
                         break;
@@ -741,10 +738,10 @@ impl<'a> Collector<'a> {
             if cursor.goto_first_child() {
                 loop {
                     let field = cursor.node();
-                    if field.kind() == "field_declaration" {
-                        if let Some(type_node) = field.child_by_field_name("type") {
-                            self.extract_type_references(type_node, from_id, "field_type");
-                        }
+                    if field.kind() == "field_declaration"
+                        && let Some(type_node) = field.child_by_field_name("type")
+                    {
+                        self.extract_type_references(type_node, from_id, "field_type");
                     }
                     if !cursor.goto_next_sibling() {
                         break;

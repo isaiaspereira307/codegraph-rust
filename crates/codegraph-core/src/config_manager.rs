@@ -62,33 +62,21 @@ pub struct PerformanceConfig {
 }
 
 /// Indexing configuration
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct IndexingConfig {
     /// Indexing tier: fast | balanced | full
     #[serde(default)]
     pub tier: IndexingTier,
 }
 
-impl Default for IndexingConfig {
-    fn default() -> Self {
-        Self {
-            tier: IndexingTier::default(),
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
+#[derive(Default)]
 pub enum IndexingTier {
+    #[default]
     Fast,
     Balanced,
     Full,
-}
-
-impl Default for IndexingTier {
-    fn default() -> Self {
-        IndexingTier::Fast
-    }
 }
 
 impl std::str::FromStr for IndexingTier {
@@ -308,12 +296,13 @@ impl ConfigManager {
         }
     }
 
-    /// Find and load config file
+    /// Find and load config file.
     /// Search order:
     /// 1. CODEGRAPH_CONFIG_PATH (explicit CLI/environment selection)
     /// 2. ./.codegraph.toml (current directory)
     /// 3. ~/.codegraph/config.toml (user config)
     /// 4. Use defaults
+    ///
     /// Locate the configuration file: an explicit CLI/environment selection, then the
     /// project file in the working directory, then the user file.
     fn config_file_path() -> Option<PathBuf> {
@@ -390,15 +379,15 @@ impl ConfigManager {
         if let Ok(path) = std::env::var("CODEGRAPH_DAEMON_WATCH_PATH") {
             config.daemon.project_path = Some(PathBuf::from(path));
         }
-        if let Ok(debounce) = std::env::var("CODEGRAPH_DAEMON_DEBOUNCE_MS") {
-            if let Ok(ms) = debounce.parse() {
-                config.daemon.debounce_ms = ms;
-            }
+        if let Ok(debounce) = std::env::var("CODEGRAPH_DAEMON_DEBOUNCE_MS")
+            && let Ok(ms) = debounce.parse()
+        {
+            config.daemon.debounce_ms = ms;
         }
-        if let Ok(batch) = std::env::var("CODEGRAPH_DAEMON_BATCH_TIMEOUT_MS") {
-            if let Ok(ms) = batch.parse() {
-                config.daemon.batch_timeout_ms = ms;
-            }
+        if let Ok(batch) = std::env::var("CODEGRAPH_DAEMON_BATCH_TIMEOUT_MS")
+            && let Ok(ms) = batch.parse()
+        {
+            config.daemon.batch_timeout_ms = ms;
         }
 
         config

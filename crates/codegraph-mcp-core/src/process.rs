@@ -97,6 +97,9 @@ impl ProcessManager {
         Ok(pid)
     }
 
+    // HTTP transport options are user-facing CLI flags; a config struct here would
+    // only shift the arity.
+    #[allow(clippy::too_many_arguments)]
     pub async fn start_http_server(
         &self,
         host: String,

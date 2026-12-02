@@ -312,7 +312,7 @@ impl<'a> CppCollector<'a> {
                             code.metadata
                                 .attributes
                                 .insert("kind".into(), "destructor".into());
-                        } else if ctx.current_class.as_ref().map_or(false, |c| c == &name) {
+                        } else if ctx.current_class.as_ref() == Some(&name) {
                             code.metadata
                                 .attributes
                                 .insert("kind".into(), "constructor".into());
@@ -390,33 +390,33 @@ impl<'a> CppCollector<'a> {
 
             // C++ Call expressions - extract call edges
             "call_expression" => {
-                if let Some(current_fn) = self.current_function_id {
-                    if let Some(func) = node.child_by_field_name("function") {
-                        let callee_name = self.node_text(&func);
-                        // CRG keeps C++ call targets bare: `h.twice(2)` names `twice`.
-                        let bare = callee_name
-                            .rsplit("::")
-                            .next()
-                            .unwrap_or(&callee_name)
-                            .rsplit('.')
-                            .next()
-                            .unwrap_or(&callee_name)
-                            .trim()
-                            .to_string();
-                        if !bare.is_empty() {
-                            let edge = EdgeRelationship {
-                                from: current_fn,
-                                to: bare,
-                                edge_type: EdgeType::Calls,
-                                metadata: {
-                                    let mut meta = HashMap::new();
-                                    meta.insert("call_type".to_string(), "cpp_call".to_string());
-                                    meta
-                                },
-                                span: Some(self.span_for(&node)),
-                            };
-                            self.edges.push(edge);
-                        }
+                if let Some(current_fn) = self.current_function_id
+                    && let Some(func) = node.child_by_field_name("function")
+                {
+                    let callee_name = self.node_text(&func);
+                    // CRG keeps C++ call targets bare: `h.twice(2)` names `twice`.
+                    let bare = callee_name
+                        .rsplit("::")
+                        .next()
+                        .unwrap_or(&callee_name)
+                        .rsplit('.')
+                        .next()
+                        .unwrap_or(&callee_name)
+                        .trim()
+                        .to_string();
+                    if !bare.is_empty() {
+                        let edge = EdgeRelationship {
+                            from: current_fn,
+                            to: bare,
+                            edge_type: EdgeType::Calls,
+                            metadata: {
+                                let mut meta = HashMap::new();
+                                meta.insert("call_type".to_string(), "cpp_call".to_string());
+                                meta
+                            },
+                            span: Some(self.span_for(&node)),
+                        };
+                        self.edges.push(edge);
                     }
                 }
             }
@@ -568,10 +568,10 @@ impl<'a> CppCollector<'a> {
             _ => {
                 // Try to find identifier child
                 for i in 0..declarator.child_count() {
-                    if let Some(child) = declarator.child(i) {
-                        if child.kind() == "identifier" || child.kind() == "field_identifier" {
-                            return self.node_text(&child);
-                        }
+                    if let Some(child) = declarator.child(i)
+                        && (child.kind() == "identifier" || child.kind() == "field_identifier")
+                    {
+                        return self.node_text(&child);
                     }
                 }
                 String::new()

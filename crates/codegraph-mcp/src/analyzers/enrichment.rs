@@ -17,7 +17,7 @@ pub struct EnrichmentStats {
 
 pub fn apply_basic_enrichment(
     project_root: &Path,
-    nodes: &mut Vec<CodeNode>,
+    nodes: &mut [CodeNode],
     edges: &mut Vec<EdgeRelationship>,
 ) -> Result<EnrichmentStats> {
     apply_basic_enrichment_with_sources(project_root, nodes, edges, None)
@@ -218,8 +218,6 @@ fn rust_doc_comment_block(lines: &[String], line_1based: u32) -> Option<String> 
         let trimmed = l.trim_start();
         if let Some(rest) = trimmed.strip_prefix("///") {
             collected.push(rest.trim_start().to_string());
-        } else if trimmed.is_empty() && !collected.is_empty() {
-            break;
         } else {
             break;
         }
@@ -328,7 +326,7 @@ fn package_roots(project_root: &Path, nodes: &[CodeNode]) -> Vec<(PathBuf, NodeI
             out.push((dir.to_path_buf(), node.id));
         }
     }
-    out.sort_by(|a, b| b.0.as_os_str().len().cmp(&a.0.as_os_str().len()));
+    out.sort_by_key(|e| std::cmp::Reverse(e.0.as_os_str().len()));
     out
 }
 

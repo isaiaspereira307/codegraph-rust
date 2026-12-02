@@ -271,7 +271,10 @@ async fn edge_upsert_is_idempotent() {
         .await
         .unwrap();
     let e = edge(10, &a, &b, EdgeType::Calls);
-    store.upsert_edges_batch(&[e.clone()]).await.unwrap();
+    store
+        .upsert_edges_batch(std::slice::from_ref(&e))
+        .await
+        .unwrap();
     store.upsert_edges_batch(&[e]).await.unwrap();
     assert_eq!(count(&conn, "SELECT count(*) FROM edges"), 1);
     assert_eq!(count(&conn, "SELECT count(*) FROM cg_edges"), 1);
@@ -571,7 +574,10 @@ async fn replace_owner(store: &SqliteGraphStore, extra: &[CodeNode], keep_edges:
     let stale = node(1, "g", NodeType::Function, "f.py", 1);
     let fresh = node(2, "g", NodeType::Function, "f.py", 1);
     store.upsert_nodes_batch(&[stale]).await.unwrap();
-    store.upsert_nodes_batch(&[fresh.clone()]).await.unwrap();
+    store
+        .upsert_nodes_batch(std::slice::from_ref(&fresh))
+        .await
+        .unwrap();
     let mut keep = vec![fresh.id.to_string()];
     keep.extend(extra.iter().map(|n| n.id.to_string()));
     store
@@ -638,9 +644,15 @@ async fn normalize_is_idempotent_and_edges_follow_rename() {
     let caller = node(3, "h", NodeType::Function, "f.py", 20);
     let fresh = node(2, "g", NodeType::Function, "f.py", 1);
     let call = edge(10, &caller, &fresh, EdgeType::Calls);
-    store.upsert_nodes_batch(&[caller.clone()]).await.unwrap();
+    store
+        .upsert_nodes_batch(std::slice::from_ref(&caller))
+        .await
+        .unwrap();
     replace_owner(&store, &[caller], vec![]).await;
-    store.upsert_edges_batch(&[call.clone()]).await.unwrap();
+    store
+        .upsert_edges_batch(std::slice::from_ref(&call))
+        .await
+        .unwrap();
     store
         .reconcile_catalog(
             "p",

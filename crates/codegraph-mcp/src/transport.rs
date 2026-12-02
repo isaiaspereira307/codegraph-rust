@@ -75,10 +75,10 @@ impl WebSocketTransport {
                     }
                     Ok(WsMessage::Pong(payload)) => {
                         // Notify heartbeat manager (sequence encoded as u64 ASCII if present)
-                        if let Ok(s) = std::str::from_utf8(&payload) {
-                            if let Ok(seq) = s.parse::<u64>() {
-                                hb_clone.on_pong(seq).await;
-                            }
+                        if let Ok(s) = std::str::from_utf8(&payload)
+                            && let Ok(seq) = s.parse::<u64>()
+                        {
+                            hb_clone.on_pong(seq).await;
                         }
                         let _ = tx.send(IncomingFrame::Pong(payload.to_vec()));
                     }

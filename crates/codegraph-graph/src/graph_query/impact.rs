@@ -61,10 +61,10 @@ impl GraphQuery {
         let mut seeds: BTreeSet<(&str, &str, NodeIndex)> = BTreeSet::new();
         let mut seed_set: HashSet<NodeIndex> = HashSet::new();
         for id in node_ids {
-            if let Some(ix) = snap.resolve(id) {
-                if seed_set.insert(ix) {
-                    seeds.insert((snap.order_key(ix).0, snap.order_key(ix).1, ix));
-                }
+            if let Some(ix) = snap.resolve(id)
+                && seed_set.insert(ix)
+            {
+                seeds.insert((snap.order_key(ix).0, snap.order_key(ix).1, ix));
             }
         }
         for ix in snap.graph.node_indices() {

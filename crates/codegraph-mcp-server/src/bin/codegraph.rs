@@ -1066,7 +1066,7 @@ async fn handle_start(
 
             // Use tracing_appender for non-blocking file writes
             let file_appender = tracing_appender::rolling::never(&log_dir, "mcp-server.log");
-            let (non_blocking, _guard) = tracing_appender::non_blocking(file_appender);
+            let (non_blocking, worker_guard) = tracing_appender::non_blocking(file_appender);
 
             let subscriber = tracing_subscriber::fmt()
                 .with_writer(non_blocking)
@@ -1078,8 +1078,11 @@ async fn handle_start(
 
             tracing::subscriber::set_global_default(subscriber).ok();
 
-            // Keep the guard alive for the duration of the server
-            std::mem::forget(_guard);
+            // The flush guard must outlive the server: park it in a static instead
+            // of leaking it with `mem::forget`.
+            static WORKER_GUARD: std::sync::OnceLock<tracing_appender::non_blocking::WorkerGuard> =
+                std::sync::OnceLock::new();
+            let _ = WORKER_GUARD.set(worker_guard);
 
             // Start background daemon if enabled
             #[cfg(feature = "daemon")]
@@ -1190,10 +1193,10 @@ async fn handle_start(
 
             // Clean up daemon on exit
             #[cfg(feature = "daemon")]
-            if let Some(mut dm) = daemon_manager {
-                if let Err(e) = dm.stop().await {
-                    tracing::warn!("Daemon cleanup error: {}", e);
-                }
+            if let Some(mut dm) = daemon_manager
+                && let Err(e) = dm.stop().await
+            {
+                tracing::warn!("Daemon cleanup error: {}", e);
             }
         }
         TransportType::Http {
@@ -1383,10 +1386,10 @@ async fn handle_start(
 
                 // Clean up daemon on exit
                 #[cfg(feature = "daemon")]
-                if let Some(mut dm) = daemon_manager {
-                    if let Err(e) = dm.stop().await {
-                        tracing::warn!("Daemon cleanup error: {}", e);
-                    }
+                if let Some(mut dm) = daemon_manager
+                    && let Err(e) = dm.stop().await
+                {
+                    tracing::warn!("Daemon cleanup error: {}", e);
                 }
             }
         }
@@ -1419,12 +1422,10 @@ async fn handle_start(
         }
     }
 
-    if daemon {
-        if atty::is(Stream::Stdout) {
-            println!("Running in daemon mode");
-            if let Some(ref pid_file) = pid_file {
-                println!("PID file: {:?}", pid_file);
-            }
+    if daemon && atty::is(Stream::Stdout) {
+        println!("Running in daemon mode");
+        if let Some(ref pid_file) = pid_file {
+            println!("PID file: {:?}", pid_file);
         }
     }
 
@@ -1438,10 +1439,8 @@ async fn handle_stop(pid_file: Option<PathBuf>, force: bool) -> Result<()> {
 
     let manager = ProcessManager::new();
 
-    if force {
-        if atty::is(Stream::Stdout) {
-            println!("Force stopping server");
-        }
+    if force && atty::is(Stream::Stdout) {
+        println!("Force stopping server");
     }
 
     manager.stop_server(pid_file, force).await?;
@@ -1518,6 +1517,9 @@ impl PostprocessFlags {
     }
 }
 
+// CLI subcommand handlers mirror the flag surface of `codegraph index`/`estimate`;
+// a config struct would only move the arity.
+#[allow(clippy::too_many_arguments)]
 async fn handle_index(
     config: &codegraph_core::config_manager::CodeGraphConfig,
     path: PathBuf,
@@ -1616,7 +1618,6 @@ async fn handle_index(
         indexing_tier: tier,
         project_root: project_root.clone(),
         postprocess,
-        ..Default::default()
     };
 
     // Create indexer
@@ -1783,6 +1784,7 @@ async fn handle_index(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn handle_estimate(
     config: &codegraph_core::config_manager::CodeGraphConfig,
     path: PathBuf,
@@ -2067,7 +2069,7 @@ async fn handle_config(action: ConfigAction) -> Result<()> {
             println!("Set {} = {}", key.yellow(), value.green());
         }
         ConfigAction::Get { key } => {
-            println!("{}: {}", key, "value");
+            println!("{}: value", key);
         }
         ConfigAction::Reset { yes } => {
             if !yes {
@@ -2138,12 +2140,11 @@ fn estimate_available_memory_gb() -> usize {
     {
         if let Ok(content) = std::fs::read_to_string("/proc/meminfo") {
             for line in content.lines() {
-                if line.starts_with("MemTotal:") {
-                    if let Some(kb_str) = line.split_whitespace().nth(1) {
-                        if let Ok(kb) = kb_str.parse::<u64>() {
-                            return (kb / 1024 / 1024) as usize;
-                        }
-                    }
+                if line.starts_with("MemTotal:")
+                    && let Some(kb_str) = line.split_whitespace().nth(1)
+                    && let Ok(kb) = kb_str.parse::<u64>()
+                {
+                    return (kb / 1024 / 1024) as usize;
                 }
             }
         }
@@ -2302,116 +2303,6 @@ async fn handle_daemon_start(
     Ok(())
 }
 
-#[cfg(test)]
-mod cli_command_tests {
-    use super::*;
-    use clap::CommandFactory;
-
-    #[test]
-    fn postprocess_flags_map_to_levels() {
-        use codegraph_graph::analysis::PostprocessLevel;
-        for (args, expected) in [
-            (vec![], None),
-            (vec!["--skip-flows"], Some(PostprocessLevel::Minimal)),
-            (vec!["--skip-postprocess"], Some(PostprocessLevel::None)),
-            (
-                vec!["--skip-flows", "--skip-postprocess"],
-                Some(PostprocessLevel::None),
-            ),
-        ] {
-            for command in ["build", "update", "index"] {
-                let mut argv = vec!["codegraph", command];
-                argv.extend(args.iter().copied());
-                argv.push(".");
-                let cli = Cli::try_parse_from(argv).unwrap();
-                let flags = match cli.command {
-                    Commands::Build { postprocess, .. }
-                    | Commands::Update { postprocess, .. }
-                    | Commands::Index { postprocess, .. } => postprocess,
-                    _ => unreachable!(),
-                };
-                assert_eq!(flags.level(), expected, "{command} {args:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn indexing_batch_size_preserves_explicit_values_and_rejects_zero() {
-        let cli = Cli::try_parse_from(["codegraph", "index", "."]).unwrap();
-        assert!(matches!(
-            cli.command,
-            Commands::Index {
-                batch_size: None,
-                ..
-            }
-        ));
-        for size in [100, 512, 4096] {
-            let value = size.to_string();
-            let cli =
-                Cli::try_parse_from(["codegraph", "index", "--batch-size", &value, "."]).unwrap();
-            assert!(
-                matches!(cli.command, Commands::Index { batch_size: Some(actual), .. } if actual == size)
-            );
-        }
-        assert!(Cli::try_parse_from(["codegraph", "index", "--batch-size", "0", "."]).is_err());
-    }
-
-    #[test]
-    fn removed_subcommands_are_absent() {
-        let cmd = Cli::command();
-        let names: Vec<_> = cmd
-            .get_subcommands()
-            .map(|s| s.get_name().to_string())
-            .collect();
-        for removed in ["stats", "clean", "perf", "code", "test", "agent"] {
-            assert!(
-                !names.iter().any(|n| n == removed),
-                "unexpected subcommand still present: {removed}"
-            );
-        }
-        for added in ["init", "tool", "hooks"] {
-            assert!(names.iter().any(|name| name == added));
-        }
-    }
-
-    #[test]
-    fn directory_commands_recurse_by_default_and_accept_explicit_root_only_scans() {
-        for command in ["index", "estimate"] {
-            for (flag, expected) in [
-                (None, true),
-                (Some("-r"), true),
-                (Some("--recursive"), true),
-                (Some("--no-recursive"), false),
-            ] {
-                let mut arguments = vec!["codegraph", command, "--languages", "Rust"];
-                if let Some(flag) = flag {
-                    arguments.push(flag);
-                }
-                arguments.push(".");
-                let cli = Cli::try_parse_from(arguments).unwrap();
-                let (recursive, no_recursive) = match cli.command {
-                    Commands::Index {
-                        recursive,
-                        no_recursive,
-                        ..
-                    }
-                    | Commands::Estimate {
-                        recursive,
-                        no_recursive,
-                        ..
-                    } => (recursive, no_recursive),
-                    _ => unreachable!(),
-                };
-                assert_eq!(recursive && !no_recursive, expected, "{command}: {flag:?}");
-            }
-            assert!(
-                Cli::try_parse_from(["codegraph", command, "--recursive", "--no-recursive", ".",])
-                    .is_err()
-            );
-        }
-    }
-}
-
 #[cfg(feature = "daemon")]
 async fn handle_daemon_stop(path: PathBuf) -> Result<()> {
     #[cfg(unix)]
@@ -2533,4 +2424,114 @@ async fn handle_daemon_status(path: PathBuf, json: bool) -> Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod cli_command_tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    #[test]
+    fn postprocess_flags_map_to_levels() {
+        use codegraph_graph::analysis::PostprocessLevel;
+        for (args, expected) in [
+            (vec![], None),
+            (vec!["--skip-flows"], Some(PostprocessLevel::Minimal)),
+            (vec!["--skip-postprocess"], Some(PostprocessLevel::None)),
+            (
+                vec!["--skip-flows", "--skip-postprocess"],
+                Some(PostprocessLevel::None),
+            ),
+        ] {
+            for command in ["build", "update", "index"] {
+                let mut argv = vec!["codegraph", command];
+                argv.extend(args.iter().copied());
+                argv.push(".");
+                let cli = Cli::try_parse_from(argv).unwrap();
+                let flags = match cli.command {
+                    Commands::Build { postprocess, .. }
+                    | Commands::Update { postprocess, .. }
+                    | Commands::Index { postprocess, .. } => postprocess,
+                    _ => unreachable!(),
+                };
+                assert_eq!(flags.level(), expected, "{command} {args:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn indexing_batch_size_preserves_explicit_values_and_rejects_zero() {
+        let cli = Cli::try_parse_from(["codegraph", "index", "."]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Commands::Index {
+                batch_size: None,
+                ..
+            }
+        ));
+        for size in [100, 512, 4096] {
+            let value = size.to_string();
+            let cli =
+                Cli::try_parse_from(["codegraph", "index", "--batch-size", &value, "."]).unwrap();
+            assert!(
+                matches!(cli.command, Commands::Index { batch_size: Some(actual), .. } if actual == size)
+            );
+        }
+        assert!(Cli::try_parse_from(["codegraph", "index", "--batch-size", "0", "."]).is_err());
+    }
+
+    #[test]
+    fn removed_subcommands_are_absent() {
+        let cmd = Cli::command();
+        let names: Vec<_> = cmd
+            .get_subcommands()
+            .map(|s| s.get_name().to_string())
+            .collect();
+        for removed in ["stats", "clean", "perf", "code", "test", "agent"] {
+            assert!(
+                !names.iter().any(|n| n == removed),
+                "unexpected subcommand still present: {removed}"
+            );
+        }
+        for added in ["init", "tool", "hooks"] {
+            assert!(names.iter().any(|name| name == added));
+        }
+    }
+
+    #[test]
+    fn directory_commands_recurse_by_default_and_accept_explicit_root_only_scans() {
+        for command in ["index", "estimate"] {
+            for (flag, expected) in [
+                (None, true),
+                (Some("-r"), true),
+                (Some("--recursive"), true),
+                (Some("--no-recursive"), false),
+            ] {
+                let mut arguments = vec!["codegraph", command, "--languages", "Rust"];
+                if let Some(flag) = flag {
+                    arguments.push(flag);
+                }
+                arguments.push(".");
+                let cli = Cli::try_parse_from(arguments).unwrap();
+                let (recursive, no_recursive) = match cli.command {
+                    Commands::Index {
+                        recursive,
+                        no_recursive,
+                        ..
+                    }
+                    | Commands::Estimate {
+                        recursive,
+                        no_recursive,
+                        ..
+                    } => (recursive, no_recursive),
+                    _ => unreachable!(),
+                };
+                assert_eq!(recursive && !no_recursive, expected, "{command}: {flag:?}");
+            }
+            assert!(
+                Cli::try_parse_from(["codegraph", command, "--recursive", "--no-recursive", ".",])
+                    .is_err()
+            );
+        }
+    }
 }

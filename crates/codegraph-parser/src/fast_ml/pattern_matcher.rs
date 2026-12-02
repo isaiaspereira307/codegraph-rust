@@ -177,10 +177,10 @@ impl PatternMatcher {
             *pattern_counts.entry(pattern_idx).or_insert(0) += 1;
 
             // Track pattern names for node metadata enrichment
-            if let Some((pattern_name, _)) = self.patterns.get(pattern_idx) {
-                if !pattern_names.contains(pattern_name) {
-                    pattern_names.push(pattern_name.clone());
-                }
+            if let Some((pattern_name, _)) = self.patterns.get(pattern_idx)
+                && !pattern_names.contains(pattern_name)
+            {
+                pattern_names.push(pattern_name.clone());
             }
         }
 
@@ -339,7 +339,7 @@ mod tests {
         let enhanced = matcher.enhance_extraction(result, content);
         println!("Edges: {:?}", enhanced.edges.len());
         assert!(
-            enhanced.edges.len() > 0,
+            !enhanced.edges.is_empty(),
             "Should have found Rust patterns in content"
         );
     }

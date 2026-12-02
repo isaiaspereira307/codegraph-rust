@@ -18,7 +18,7 @@ use tracing::{debug, error, info};
 use url::Url;
 
 pub fn encode_lsp_message(body: &str) -> Vec<u8> {
-    format!("Content-Length: {}\r\n\r\n{}", body.as_bytes().len(), body).into_bytes()
+    format!("Content-Length: {}\r\n\r\n{}", body.len(), body).into_bytes()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -644,6 +644,8 @@ impl LspClient {
     }
 }
 
+// LSP enrichment threads per-language options through one entry point.
+#[allow(clippy::too_many_arguments)]
 pub fn enrich_nodes_and_edges_with_lsp(
     server_path: &Path,
     server_args: &[&str],
@@ -1156,7 +1158,7 @@ fn normalized_file_keys(project_root: &Path, file_path: &Path) -> Vec<String> {
     keys.push(normalized_str.clone());
 
     if normalized.is_absolute() {
-        if let Some(rel) = normalized.strip_prefix(project_root).ok() {
+        if let Ok(rel) = normalized.strip_prefix(project_root) {
             keys.push(rel.to_string_lossy().to_string());
         }
     } else {

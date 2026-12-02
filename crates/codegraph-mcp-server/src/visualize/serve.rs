@@ -148,7 +148,7 @@ fn not_found() -> (&'static str, &'static str, Vec<u8>) {
 fn served_file(dir: &Path, served: &[String], target: &str) -> Option<(PathBuf, &'static str)> {
     let path = target.split(['?', '#']).next()?;
     let name = percent_decode(path.strip_prefix('/')?)?;
-    if !served.iter().any(|s| *s == name) {
+    if !served.contains(&name) {
         return None;
     }
     let file = dir.join(&name);

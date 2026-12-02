@@ -81,14 +81,17 @@ pub fn analyze_architecture(
     Ok(stats)
 }
 
+// Mirrors the analyzer pipeline signature; parameters map 1:1 to pipeline stages.
+#[allow(clippy::too_many_arguments)]
 fn analyze_uncached(
     nodes: &[CodeNode],
     edges: &mut Vec<EdgeRelationship>,
     boundary: BoundaryConfig,
 ) -> Result<ArchitectureStats> {
-    let mut stats = ArchitectureStats::default();
-
-    stats.package_cycles_detected = count_package_cycles(nodes, edges);
+    let mut stats = ArchitectureStats {
+        package_cycles_detected: count_package_cycles(nodes, edges),
+        ..ArchitectureStats::default()
+    };
 
     if boundary.deny.is_empty() {
         return Ok(stats);
@@ -195,6 +198,8 @@ fn count_package_cycles(nodes: &[CodeNode], edges: &[EdgeRelationship]) -> usize
     let mut lowlink: HashMap<NodeId, usize> = HashMap::new();
     let mut cycles = 0usize;
 
+    // Tarjan's recursive helper; one parameter per shared Tarjan structure.
+    #[allow(clippy::too_many_arguments)]
     fn strongconnect(
         v: NodeId,
         index: &mut usize,
@@ -324,7 +329,7 @@ mod tests {
     #[test]
     fn cycle_detection_counts_sccs() {
         let dir = tempdir().expect("tempdir");
-        let nodes = vec![CodeNode::new_test(), CodeNode::new_test()];
+        let nodes = [CodeNode::new_test(), CodeNode::new_test()];
         let a = nodes[0].id;
         let b = nodes[1].id;
 

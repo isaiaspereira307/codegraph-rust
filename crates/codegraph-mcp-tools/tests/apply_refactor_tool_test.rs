@@ -6,7 +6,7 @@ use codegraph_graph::refactor::{PendingRefactor, load_pending, open_pending};
 use codegraph_graph::sqlite_store::SqliteGraphStore;
 use codegraph_mcp_tools::GraphToolExecutor;
 use serde_json::{Value, json};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tempfile::TempDir;
 
@@ -324,7 +324,7 @@ async fn max_diff_files_cuts_only_the_diffs() {
     let r = &resp["result"];
     let would = r["would_modify"].as_array().unwrap();
     assert_eq!(would.len(), 2, "would_modify lists every file");
-    assert_eq!(r["edits_applied"].as_u64().unwrap() >= 3, true);
+    assert!(r["edits_applied"].as_u64().unwrap() >= 3);
     let diffs = r["diffs"].as_object().unwrap();
     assert_eq!(diffs.len(), 1);
     assert_eq!(r["diffs_total"], would.len());
@@ -335,7 +335,7 @@ async fn max_diff_files_cuts_only_the_diffs() {
 async fn apply_outside_root_is_rejected() {
     let fx = Fixture::new().await;
     let outside = "/definitely/not/inside/the/repo/example.py";
-    assert!(!fx.root.join(outside).exists());
+    assert!(!Path::new(outside).exists());
     fx.save_preview(
         "outsid1",
         json!([{

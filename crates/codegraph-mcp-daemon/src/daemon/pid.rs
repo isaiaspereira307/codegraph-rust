@@ -82,12 +82,12 @@ impl PidFile {
 
     /// Clean up stale PID file if process is not running
     pub fn cleanup_stale(&self) -> Result<bool> {
-        if let Some(pid) = self.read()? {
-            if !is_pid_running(pid) {
-                warn!("Removing stale PID file for non-running process {}", pid);
-                self.remove()?;
-                return Ok(true);
-            }
+        if let Some(pid) = self.read()?
+            && !is_pid_running(pid)
+        {
+            warn!("Removing stale PID file for non-running process {}", pid);
+            self.remove()?;
+            return Ok(true);
         }
         Ok(false)
     }
@@ -115,10 +115,10 @@ fn is_pid_running(_pid: u32) -> bool {
 impl Drop for PidFile {
     fn drop(&mut self) {
         // Only remove PID file if it contains our PID
-        if let Ok(Some(stored_pid)) = self.read() {
-            if stored_pid == std::process::id() {
-                let _ = self.remove();
-            }
+        if let Ok(Some(stored_pid)) = self.read()
+            && stored_pid == std::process::id()
+        {
+            let _ = self.remove();
         }
     }
 }

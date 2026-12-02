@@ -279,10 +279,10 @@ impl IntelligentFileWatcher {
             if prev.is_none() {
                 prev = self.files.get(&normalize_path(p));
             }
-            if prev.is_none() {
-                if let Ok(cp) = fs::canonicalize(p) {
-                    prev = self.files.get(&cp);
-                }
+            if prev.is_none()
+                && let Ok(cp) = fs::canonicalize(p)
+            {
+                prev = self.files.get(&cp);
             }
 
             let prev_state: Option<FileState> = prev.as_deref().cloned();
@@ -444,21 +444,18 @@ impl IntelligentFileWatcher {
                     }
                 }
             }
-            if !any_found {
-                if let Some(name) = p.file_name() {
-                    for entry in self.reverse_deps.iter() {
-                        if entry.key().file_name() == Some(name) {
-                            for dep in entry.value().iter() {
-                                if dep == &p {
-                                    continue;
-                                }
-                                if notified.insert(dep.clone()) {
-                                    let _ = tx.send(ChangeEvent::Modified(
-                                        dep.to_string_lossy().to_string(),
-                                    ));
-                                }
-                                deps_accum.insert(dep.clone());
+            if !any_found && let Some(name) = p.file_name() {
+                for entry in self.reverse_deps.iter() {
+                    if entry.key().file_name() == Some(name) {
+                        for dep in entry.value().iter() {
+                            if dep == &p {
+                                continue;
                             }
+                            if notified.insert(dep.clone()) {
+                                let _ = tx
+                                    .send(ChangeEvent::Modified(dep.to_string_lossy().to_string()));
+                            }
+                            deps_accum.insert(dep.clone());
                         }
                     }
                 }
@@ -500,19 +497,16 @@ impl IntelligentFileWatcher {
                     }
                 }
             }
-            if !any_found {
-                if let Some(name) = p.file_name() {
-                    for entry in self.reverse_deps.iter() {
-                        if entry.key().file_name() == Some(name) {
-                            for dep in entry.value().iter() {
-                                if dep == p {
-                                    continue;
-                                }
-                                if notified.insert(dep.clone()) {
-                                    let _ = tx.send(ChangeEvent::Modified(
-                                        dep.to_string_lossy().to_string(),
-                                    ));
-                                }
+            if !any_found && let Some(name) = p.file_name() {
+                for entry in self.reverse_deps.iter() {
+                    if entry.key().file_name() == Some(name) {
+                        for dep in entry.value().iter() {
+                            if dep == p {
+                                continue;
+                            }
+                            if notified.insert(dep.clone()) {
+                                let _ = tx
+                                    .send(ChangeEvent::Modified(dep.to_string_lossy().to_string()));
                             }
                         }
                     }
@@ -550,10 +544,10 @@ impl IntelligentFileWatcher {
             let np = normalize_path(path);
             prev = self.files.get(&np);
         }
-        if prev.is_none() {
-            if let Ok(cp) = fs::canonicalize(path) {
-                prev = self.files.get(&cp);
-            }
+        if prev.is_none()
+            && let Ok(cp) = fs::canonicalize(path)
+        {
+            prev = self.files.get(&cp);
         }
         let prev_state = prev.as_deref().cloned();
         drop(prev);
@@ -695,19 +689,18 @@ impl IntelligentFileWatcher {
                 }
             }
             // Best-effort: match by file name in case of differing absolute roots
-            if notified.is_empty() {
-                if let Some(name) = path.file_name() {
-                    for entry in self.reverse_deps.iter() {
-                        if entry.key().file_name() == Some(name) {
-                            for dep in entry.value().iter() {
-                                if dep == path {
-                                    continue;
-                                }
-                                if notified.insert(dep.clone()) {
-                                    let _ = tx.send(ChangeEvent::Modified(
-                                        dep.to_string_lossy().to_string(),
-                                    ));
-                                }
+            if notified.is_empty()
+                && let Some(name) = path.file_name()
+            {
+                for entry in self.reverse_deps.iter() {
+                    if entry.key().file_name() == Some(name) {
+                        for dep in entry.value().iter() {
+                            if dep == path {
+                                continue;
+                            }
+                            if notified.insert(dep.clone()) {
+                                let _ = tx
+                                    .send(ChangeEvent::Modified(dep.to_string_lossy().to_string()));
                             }
                         }
                     }
@@ -1176,10 +1169,10 @@ fn extract_imports(file: &Path, src: &str, lang: &Language) -> HashSet<PathBuf> 
                     if let Some(q) = s.find(" from ") {
                         // import {A} from 'x'
                         let tail = &s[q + 6..];
-                        if let Some(path_str) = extract_quoted(tail) {
-                            if let Some(p) = resolve_relative_js(file, &path_str) {
-                                out.insert(p);
-                            }
+                        if let Some(path_str) = extract_quoted(tail)
+                            && let Some(p) = resolve_relative_js(file, &path_str)
+                        {
+                            out.insert(p);
                         }
                     } else if let Some(path_str) = extract_quoted(s) {
                         // import x from 'y'
@@ -1548,9 +1541,8 @@ mod tests {
         let mut evs: Vec<ChangeEvent> = Vec::new();
         let deadline = Instant::now() + Duration::from_millis(300);
         while Instant::now() < deadline {
-            match rx.recv_timeout(Duration::from_millis(40)) {
-                Ok(ev) => evs.push(ev),
-                Err(_) => {}
+            if let Ok(ev) = rx.recv_timeout(Duration::from_millis(40)) {
+                evs.push(ev)
             }
         }
         let b_triggered = evs
@@ -1686,9 +1678,8 @@ mod tests {
         let mut evs: Vec<ChangeEvent> = Vec::new();
         let deadline = Instant::now() + Duration::from_millis(350);
         while Instant::now() < deadline {
-            match rx.recv_timeout(Duration::from_millis(40)) {
-                Ok(ev) => evs.push(ev),
-                Err(_) => {}
+            if let Ok(ev) = rx.recv_timeout(Duration::from_millis(40)) {
+                evs.push(ev)
             }
         }
         let b_tr = evs
@@ -1731,9 +1722,8 @@ mod tests {
         let mut evs: Vec<ChangeEvent> = Vec::new();
         let deadline = Instant::now() + Duration::from_millis(300);
         while Instant::now() < deadline {
-            match rx.recv_timeout(Duration::from_millis(40)) {
-                Ok(ev) => evs.push(ev),
-                Err(_) => {}
+            if let Ok(ev) = rx.recv_timeout(Duration::from_millis(40)) {
+                evs.push(ev)
             }
         }
         let lib_tr = evs

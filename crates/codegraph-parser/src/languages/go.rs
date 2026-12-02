@@ -751,10 +751,7 @@ mod tests {
     #[test]
     fn selector_calls_keep_a_package_qualifier_without_changing_the_target() {
         let r = extract_go("package p\nfunc f() { helper.Save(); x.Load() }\n", "m.go");
-        let calls: Vec<_> = edges(&r, EdgeType::Calls)
-            .into_iter()
-            .map(|(from, to)| (from, to))
-            .collect();
+        let calls: Vec<_> = edges(&r, EdgeType::Calls).into_iter().collect();
         assert_eq!(calls.len(), 2);
         assert_eq!(
             calls.iter().map(|(_, to)| to.as_str()).collect::<Vec<_>>(),

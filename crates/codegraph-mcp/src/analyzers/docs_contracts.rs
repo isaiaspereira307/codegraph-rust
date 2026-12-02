@@ -183,10 +183,10 @@ fn collect_document_paths(project_root: &Path) -> Vec<PathBuf> {
                 continue;
             }
             let path = entry.path();
-            if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
-                if ext == "md" || ext == "surql" {
-                    out.push(path.to_path_buf());
-                }
+            if let Some(ext) = path.extension().and_then(|e| e.to_str())
+                && (ext == "md" || ext == "surql")
+            {
+                out.push(path.to_path_buf());
             }
         }
     }

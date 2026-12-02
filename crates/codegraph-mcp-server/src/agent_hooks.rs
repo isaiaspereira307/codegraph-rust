@@ -279,15 +279,15 @@ pub fn hook_response(input: &str) -> Value {
         return json!({});
     }
     let mut instructions = CLI_INSTRUCTIONS.to_string();
-    if let Some(cwd) = input.cwd.as_deref() {
-        if let Some(root) = project_root(cwd) {
-            // Quote for the POSIX shell used by the installed hook command.
-            let quoted_root = format!("'{}'", root.to_string_lossy().replace('\'', "'\\''"));
-            instructions.push_str(&format!(
+    if let Some(cwd) = input.cwd.as_deref()
+        && let Some(root) = project_root(cwd)
+    {
+        // Quote for the POSIX shell used by the installed hook command.
+        let quoted_root = format!("'{}'", root.to_string_lossy().replace('\'', "'\\''"));
+        instructions.push_str(&format!(
                 "\nSession project root: {}. When calling from a subdirectory, append `--project {quoted_root}` to each `codegraph tool run` command.\n",
                 root.display()
             ));
-        }
     }
     json!({"hookSpecificOutput": {
         "hookEventName": input.hook_event_name, "additionalContext": instructions

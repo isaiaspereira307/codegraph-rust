@@ -117,13 +117,12 @@ impl WatchSession {
                 }
             }
         }
-        if indexed + deleted > 0 {
-            if let Some(indexer) = &self.indexer {
-                if let Err(error) = indexer.reconcile_project(&self.project_root, false).await {
-                    self.metrics.record_error();
-                    return Err(error.context("Watch batch reconciliation failed"));
-                }
-            }
+        if indexed + deleted > 0
+            && let Some(indexer) = &self.indexer
+            && let Err(error) = indexer.reconcile_project(&self.project_root, false).await
+        {
+            self.metrics.record_error();
+            return Err(error.context("Watch batch reconciliation failed"));
         }
 
         self.metrics.record_batch(indexed, deleted);

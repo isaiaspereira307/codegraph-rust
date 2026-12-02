@@ -1120,6 +1120,7 @@ impl<'a> JavaCollector<'a> {
     }
 
     /// A synthetic CRG node (Endpoint/Scheduler/Event), with the qualified name the edge names.
+    #[allow(clippy::too_many_arguments)]
     fn framework_node(
         &mut self,
         name: String,
@@ -1215,10 +1216,10 @@ impl<'a> JavaCollector<'a> {
     fn framework_class_edges(&mut self, node: &Node, class_id: NodeId, _class_name: &str) {
         let class_annotations = self.annotation_nodes(node);
         for annotation in &class_annotations {
-            if self.annotation_name(&annotation).as_deref() != Some("ConfigurationProperties") {
+            if self.annotation_name(annotation).as_deref() != Some("ConfigurationProperties") {
                 continue;
             }
-            let Some(prefix) = self.annotation_value(&annotation, &["prefix", "value"]) else {
+            let Some(prefix) = self.annotation_value(annotation, &["prefix", "value"]) else {
                 continue;
             };
             let key = prefix.trim();
@@ -1236,7 +1237,7 @@ impl<'a> JavaCollector<'a> {
                         "configuration_properties".to_string(),
                     ),
                 ]),
-                &annotation,
+                annotation,
             );
         }
         let Some(body) = children(node).find(|child| child.kind() == "class_body") else {
@@ -1321,7 +1322,7 @@ impl<'a> JavaCollector<'a> {
                 if self.annotation_name(annotation).as_deref() != Some("Value") {
                     continue;
                 }
-                for value in self.annotation_values(&annotation).values().flatten() {
+                for value in self.annotation_values(annotation).values().flatten() {
                     for key in self.config_placeholders(value) {
                         self.framework_edge(
                             class_id,
@@ -1331,7 +1332,7 @@ impl<'a> JavaCollector<'a> {
                                 ("config_key".to_string(), key.clone()),
                                 ("resolution".to_string(), "value_annotation".to_string()),
                             ]),
-                            &annotation,
+                            annotation,
                         );
                     }
                 }

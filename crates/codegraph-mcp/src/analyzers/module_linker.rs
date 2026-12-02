@@ -219,9 +219,7 @@ fn module_key(project_root: &Path, file_path: &Path, language: &Language) -> Opt
         Language::Go => "go",
         Language::Java => "java",
         Language::Cpp => "cpp",
-        other => match other {
-            _ => return None,
-        },
+        _other => return None,
     };
     if *language != Language::Rust {
         return Some(format!("module::{}::{}", lang, s));
@@ -300,10 +298,10 @@ fn canonical_import_target(
     }
 
     for candidate in candidates {
-        if let Some(key) = module_key(project_root, &candidate, language) {
-            if known_module_keys.contains(&key) {
-                return key;
-            }
+        if let Some(key) = module_key(project_root, &candidate, language)
+            && known_module_keys.contains(&key)
+        {
+            return key;
         }
     }
 
@@ -355,10 +353,9 @@ fn resolve_rust_import(
         ("crate", rest)
     } else if let Some(rest) = spec.strip_prefix("self::") {
         ("self", rest)
-    } else if let Some(rest) = spec.strip_prefix("super::") {
-        ("super", rest)
     } else {
-        return None;
+        let rest = spec.strip_prefix("super::")?;
+        ("super", rest)
     };
 
     let mut parts: Vec<&str> = tail.split("::").filter(|p| !p.is_empty()).collect();
@@ -370,12 +367,10 @@ fn resolve_rust_import(
                 base.extend(current_module.split('/').map(|s| s.to_string()));
             }
         }
-        "super" => {
-            if !current_module.is_empty() {
-                let mut segments: Vec<&str> = current_module.split('/').collect();
-                segments.pop();
-                base.extend(segments.into_iter().map(|s| s.to_string()));
-            }
+        "super" if !current_module.is_empty() => {
+            let mut segments: Vec<&str> = current_module.split('/').collect();
+            segments.pop();
+            base.extend(segments.into_iter().map(|s| s.to_string()));
         }
         _ => {}
     }

@@ -41,7 +41,7 @@ fn dense(prefix: &str, n: usize, file: &str) -> Vec<(String, String)> {
     out
 }
 
-fn calls<'a>(pairs: &'a [(String, String)]) -> Vec<(&'a str, &'a str, &'a str)> {
+fn calls(pairs: &[(String, String)]) -> Vec<(&str, &str, &str)> {
     pairs
         .iter()
         .map(|(a, b)| ("CALLS", a.as_str(), b.as_str()))

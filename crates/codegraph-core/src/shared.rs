@@ -57,7 +57,7 @@ impl Default for SharedStrInner {
 
 impl fmt::Debug for SharedStr {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "SharedStr({:?})", &self.as_str())
+        write!(f, "SharedStr({:?})", self.as_str())
     }
 }
 

@@ -81,7 +81,7 @@ fn most_common(items: impl IntoIterator<Item = String>, limit: usize) -> Vec<(St
             (k, n)
         })
         .collect();
-    ranked.sort_by(|a, b| b.1.cmp(&a.1));
+    ranked.sort_by_key(|r| std::cmp::Reverse(r.1));
     ranked.truncate(limit);
     ranked
 }

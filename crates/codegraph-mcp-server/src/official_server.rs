@@ -911,6 +911,9 @@ impl ServerHandler for CodeGraphMCPServer {
         .with_instructions(INITIAL_INSTRUCTIONS)
     }
 
+    // rmcp's `ServerHandler::list_prompts` requires `impl Future + MaybeSendFuture`,
+    // which a plain `async fn` does not declare — keep the manual impl-future form.
+    #[allow(clippy::manual_async_fn)]
     fn list_prompts(
         &self,
         _request: Option<PaginatedRequestParams>,

@@ -83,7 +83,7 @@ impl IncrementalCache {
 
     pub fn insert(&self, snapshot: FileAstSnapshot) {
         let file = snapshot.file_path.clone();
-        for (_k, v) in snapshot.entries.iter() {
+        for v in snapshot.entries.values() {
             self.node_to_file.insert(v.node_id, file.clone());
         }
         self.by_file
@@ -94,7 +94,7 @@ impl IncrementalCache {
     pub fn invalidate_file(&self, file: &str) {
         if let Some(s) = self.by_file.remove(file) {
             let snap = s.1.read();
-            for (_k, v) in snap.entries.iter() {
+            for v in snap.entries.values() {
                 self.node_to_file.remove(&v.node_id);
             }
         }

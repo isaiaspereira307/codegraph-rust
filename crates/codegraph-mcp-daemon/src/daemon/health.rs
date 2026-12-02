@@ -82,12 +82,12 @@ impl HealthMonitor {
             CircuitState::HalfOpen => true,
             CircuitState::Open => {
                 // Check if timeout has elapsed
-                if let Some(opened_at) = *self.circuit_opened_at.read().await {
-                    if opened_at.elapsed() >= Duration::from_secs(self.config.timeout_secs) {
-                        drop(state);
-                        self.transition_to_half_open().await;
-                        return true;
-                    }
+                if let Some(opened_at) = *self.circuit_opened_at.read().await
+                    && opened_at.elapsed() >= Duration::from_secs(self.config.timeout_secs)
+                {
+                    drop(state);
+                    self.transition_to_half_open().await;
+                    return true;
                 }
                 debug!("Circuit open, blocking request");
                 false

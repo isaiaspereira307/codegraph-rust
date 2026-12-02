@@ -1611,15 +1611,13 @@ impl ProjectIndexer {
 
         #[cfg(target_os = "linux")]
         {
-            if let Ok(contents) = std::fs::read_to_string("/proc/meminfo") {
-                if let Some(line) = contents.lines().find(|line| line.starts_with("MemTotal:")) {
-                    if let Some(kb_str) = line.split_whitespace().nth(1) {
-                        if let Ok(kb) = kb_str.parse::<u64>() {
-                            let gb = kb / 1024 / 1024;
-                            return format!("{}GB", gb);
-                        }
-                    }
-                }
+            if let Ok(contents) = std::fs::read_to_string("/proc/meminfo")
+                && let Some(line) = contents.lines().find(|line| line.starts_with("MemTotal:"))
+                && let Some(kb_str) = line.split_whitespace().nth(1)
+                && let Ok(kb) = kb_str.parse::<u64>()
+            {
+                let gb = kb / 1024 / 1024;
+                return format!("{}GB", gb);
             }
         }
 

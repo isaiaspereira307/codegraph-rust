@@ -163,10 +163,13 @@ fn go_modules(files: &HashMap<String, String>, root: Option<&Path>) -> Vec<GoMod
     let mut found = BTreeMap::new();
     for file in files.values() {
         let path = Path::new(file);
-        let mut dir = if path.is_absolute() || root.is_none() {
+        let mut dir = if path.is_absolute() {
             path.to_path_buf()
         } else {
-            root.unwrap().join(path)
+            match root {
+                Some(root) => root.join(path),
+                None => path.to_path_buf(),
+            }
         };
         loop {
             let key = dir.to_string_lossy().into_owned();
@@ -175,9 +178,10 @@ fn go_modules(files: &HashMap<String, String>, root: Option<&Path>) -> Vec<GoMod
                     .map(|relative| relative.to_string_lossy().into_owned())
                     .unwrap_or_else(|| path.to_string_lossy().into_owned())
             };
-            if !found.contains_key(&key) {
+            found.entry(key).or_insert_with(|| {
                 let manifest = dir.join("go.mod");
-                let value = std::fs::read_to_string(manifest).ok().and_then(|text| {
+
+                std::fs::read_to_string(manifest).ok().and_then(|text| {
                     let mut path = None;
                     let mut replaces = Vec::new();
                     let mut in_block = false;
@@ -199,11 +203,11 @@ fn go_modules(files: &HashMap<String, String>, root: Option<&Path>) -> Vec<GoMod
                             in_block = true;
                         } else if let Some(value) = line.strip_prefix("module ") {
                             path = Some(value.trim().trim_matches('"').to_string());
-                        } else if let Some(rest) = line.strip_prefix("replace ") {
-                            if let Some((old, new)) = replace_directive(rest) {
-                                let new = local_go_target(&dir, new);
-                                replaces.push((old.to_string(), new));
-                            }
+                        } else if let Some(rest) = line.strip_prefix("replace ")
+                            && let Some((old, new)) = replace_directive(rest)
+                        {
+                            let new = local_go_target(&dir, new);
+                            replaces.push((old.to_string(), new));
                         }
                     }
                     path.map(|path| GoModule {
@@ -211,9 +215,8 @@ fn go_modules(files: &HashMap<String, String>, root: Option<&Path>) -> Vec<GoMod
                         path,
                         replaces,
                     })
-                });
-                found.insert(key, value);
-            }
+                })
+            });
             let Some(parent) = dir.parent() else {
                 break;
             };
@@ -327,14 +330,14 @@ fn npm_manifests(files: &HashMap<String, String>) -> BTreeMap<String, Value> {
         };
         loop {
             let key = dir.to_string_lossy().into_owned();
-            if !manifests.contains_key(&key) {
+            manifests.entry(key).or_insert_with(|| {
                 let manifest = dir.join("package.json");
-                let value = std::fs::read_to_string(manifest)
+
+                std::fs::read_to_string(manifest)
                     .ok()
                     .and_then(|text| serde_json::from_str(&text).ok())
-                    .unwrap_or(Value::Null);
-                manifests.insert(key, value);
-            }
+                    .unwrap_or(Value::Null)
+            });
             let Some(parent) = dir.parent() else {
                 break;
             };
@@ -546,7 +549,7 @@ impl ModuleIndex {
             .iter()
             .filter(|module| is_under(&importer_dir, &module.dir))
             .collect();
-        modules.sort_by(|a, b| b.dir.len().cmp(&a.dir.len()));
+        modules.sort_by_key(|m| std::cmp::Reverse(m.dir.len()));
         for module in modules {
             if let Some(suffix) = go_suffix(text, &module.path) {
                 let dir = if suffix.is_empty() {

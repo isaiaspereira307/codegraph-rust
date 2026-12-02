@@ -21,28 +21,27 @@ fn count_decision_points(node: &Node, content: &str) -> usize {
     if matches!(
         kind,
         "binary_expression" | "logical_expression" | "boolean_operator"
-    ) {
-        if let Ok(text) = node.utf8_text(content.as_bytes()) {
-            // Only count the operator itself, not nested occurrences
-            // Check immediate children for operator type
-            let mut cursor = node.walk();
-            if cursor.goto_first_child() {
-                loop {
-                    let child = cursor.node();
-                    if matches!(child.kind(), "&&" | "||" | "and" | "or") {
-                        count += 1;
-                    }
-                    if !cursor.goto_next_sibling() {
-                        break;
-                    }
+    ) && let Ok(text) = node.utf8_text(content.as_bytes())
+    {
+        // Only count the operator itself, not nested occurrences
+        // Check immediate children for operator type
+        let mut cursor = node.walk();
+        if cursor.goto_first_child() {
+            loop {
+                let child = cursor.node();
+                if matches!(child.kind(), "&&" | "||" | "and" | "or") {
+                    count += 1;
+                }
+                if !cursor.goto_next_sibling() {
+                    break;
                 }
             }
-            // Fallback: check text for languages where operators aren't separate nodes
-            if count == 0 && (text.contains("&&") || text.contains("||")) {
-                // Simple heuristic: count occurrences (may overcount in strings)
-                count += text.matches("&&").count();
-                count += text.matches("||").count();
-            }
+        }
+        // Fallback: check text for languages where operators aren't separate nodes
+        if count == 0 && (text.contains("&&") || text.contains("||")) {
+            // Simple heuristic: count occurrences (may overcount in strings)
+            count += text.matches("&&").count();
+            count += text.matches("||").count();
         }
     }
 

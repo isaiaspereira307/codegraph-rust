@@ -108,8 +108,8 @@ pub fn delete_pending(conn: &Connection, id: &str) -> Result<()> {
 /// Removes previews strictly older than `ttl_s` seconds and returns the number removed.
 pub fn cleanup_expired(conn: &Connection, now: i64, ttl_s: i64) -> Result<usize> {
     let cutoff = now - ttl_s;
-    Ok(conn.execute(
+    conn.execute(
         "DELETE FROM cg_pending_refactors WHERE created_at < ?1",
         [cutoff],
-    )?)
+    )
 }

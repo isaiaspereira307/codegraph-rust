@@ -9,7 +9,7 @@ use anyhow::Result;
 use codegraph_core::CodeNode;
 use rusqlite::{OptionalExtension, Transaction, params};
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// Prefix of an edge endpoint whose node has not been written yet.
 pub(crate) const PENDING_PREFIX: &str = "cg:";
@@ -430,7 +430,7 @@ pub(crate) fn resolve_pending(tx: &Transaction) -> Result<usize> {
     Ok(fixable as usize)
 }
 
-fn delete_files(tx: &Transaction, root: &PathBuf, paths: &[String]) -> Result<()> {
+fn delete_files(tx: &Transaction, root: &Path, paths: &[String]) -> Result<()> {
     tx.execute_batch(
         "CREATE TEMP TABLE IF NOT EXISTS cg_del_files (path TEXT PRIMARY KEY); \
          CREATE TEMP TABLE IF NOT EXISTS cg_del_nodes (uuid TEXT PRIMARY KEY); \

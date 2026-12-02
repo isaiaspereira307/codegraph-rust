@@ -102,12 +102,11 @@ impl DebugLogger {
 
     /// Flush underlying file (used in tests)
     pub fn flush() {
-        if let Ok(mut guard) = DEBUG_LOGGER.lock() {
-            if let Some(logger) = guard.as_mut() {
-                if let Some(file) = &mut logger.file {
-                    let _ = file.flush();
-                }
-            }
+        if let Ok(mut guard) = DEBUG_LOGGER.lock()
+            && let Some(logger) = guard.as_mut()
+            && let Some(file) = &mut logger.file
+        {
+            let _ = file.flush();
         }
     }
 
@@ -199,13 +198,12 @@ impl DebugLogger {
     /// Write a JSON entry to the log file
     fn write_entry(entry: &JsonValue) {
         let mut logger_guard = DEBUG_LOGGER.lock().unwrap();
-        if let Some(logger) = logger_guard.as_mut() {
-            if let Some(file) = &mut logger.file {
-                if let Ok(json_line) = serde_json::to_string(entry) {
-                    let _ = writeln!(file, "{}", json_line);
-                    let _ = file.flush();
-                }
-            }
+        if let Some(logger) = logger_guard.as_mut()
+            && let Some(file) = &mut logger.file
+            && let Ok(json_line) = serde_json::to_string(entry)
+        {
+            let _ = writeln!(file, "{}", json_line);
+            let _ = file.flush();
         }
     }
 

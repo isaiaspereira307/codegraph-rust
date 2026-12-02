@@ -218,20 +218,18 @@ fn test_rename_finds_callers_via_edges_alone() {
     // Ported from `test_rename_finds_callers`: the CRG seed has no files on
     // disk, so every edit keeps the graph's line without a column.
     let repo = Repo::new();
-    let util = format!(
-        "{}",
-        repo.root
-            .join("utils.py")
-            .to_string_lossy()
-            .replace('\\', "/")
-    );
-    let main = format!(
-        "{}",
-        repo.root
-            .join("main.py")
-            .to_string_lossy()
-            .replace('\\', "/")
-    );
+    let util = repo
+        .root
+        .join("utils.py")
+        .to_string_lossy()
+        .replace('\\', "/")
+        .to_string();
+    let main = repo
+        .root
+        .join("main.py")
+        .to_string_lossy()
+        .replace('\\', "/")
+        .to_string();
     repo.file_node(&util);
     repo.file_node(&main);
     repo.symbol("Function", "helper", &util, 10, 20, "python", None);
@@ -249,7 +247,7 @@ fn test_rename_finds_callers_via_edges_alone() {
         .edits
         .iter()
         .map(|e| e.file.as_str())
-        .map(|f| f.split('/').last().unwrap())
+        .map(|f| f.split('/').next_back().unwrap())
         .collect();
     assert!(files.contains("utils.py"));
     assert!(files.contains("main.py"));
@@ -258,7 +256,13 @@ fn test_rename_finds_callers_via_edges_alone() {
     let sites: Vec<(&str, i64, &str)> = preview
         .edits
         .iter()
-        .map(|e| (e.file.split('/').last().unwrap(), e.line, e.site.as_str()))
+        .map(|e| {
+            (
+                e.file.split('/').next_back().unwrap(),
+                e.line,
+                e.site.as_str(),
+            )
+        })
         .collect();
     assert!(sites.contains(&("utils.py", 10, "definition")));
     assert!(sites.contains(&("main.py", 10, "call")));
@@ -1110,8 +1114,8 @@ fn bare_callers_use_js_family_without_crossing_to_apex() {
         .iter()
         .map(|e| e.file.rsplit('/').next().unwrap().to_string())
         .collect();
-    assert!(files.contains(&"caller.tsx".to_string()));
-    assert!(!files.contains(&"Caller.cls".to_string()));
+    assert!(files.contains("caller.tsx"));
+    assert!(!files.contains("Caller.cls"));
 }
 
 #[test]
