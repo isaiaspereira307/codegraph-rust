@@ -284,8 +284,11 @@ Dívida menor registrada: hotspots de complexidade ignoram nós `Test`; atributo
   `get` único no mesmo arquivo/importado; o CRG usa o tipo do receptor para evitar isso.
   `this.x()` com dois métodos `x` no arquivo fica sem resolver (o CRG qualifica pela classe e
   sobe a herança).
-- IDs de nó dependem de indexar por `.` ou pelo caminho absoluto (anterior ao plano;
-  sufixos `@L` mudam em execuções mistas) — precisa de issue própria.
+- ✅ IDs de nó dependem de indexar por `.` ou pelo caminho absoluto (anterior ao plano;
+  sufixos `@L` mudam em execuções mistas) — resolvido pela Fase 2.5 item 1
+  (`canonical_file_key`) e pelo `qualified_name` canônico da P1
+  (`docs/parity/p1-baseline.md`); o sufixo `@L` dos nós `File` saiu no plano
+  `2026-11-24-higiene-licenca-e-sufixo-l1.md`.
 
 Polimento do harness (parqueado): `_check_crg_schema` sem tabela `metadata` gera traceback;
 `FileNotFoundError` quando faltam `uv`/`git`; incluir stdout quando a ferramenta falha;
@@ -639,8 +642,11 @@ Entregue:
   pontes, lacunas, surpresas); `insights.rs` dividido; `GraphQuery::get_hub_nodes` legado removido.
 - Escala medida a 12k/25k/50k nós (`docs/parity/scale.md`). Herança no `AnalysisGraph` medida e
   recusada; `OVERRIDES` descartado (o CRG não emite): `docs/parity/analysis-heritage.md`.
-- Inventário MCP (atualizado no fim da Fase 5): 26 das 30 ferramentas do CRG com equivalente, 4 ausentes (refactor, apply_refactor, embed_graph, run_postprocess; antes da Fase 5 eram 23 e 7) (Fase 5 ou removidas
-  por desenho), 7 só no Rust (`docs/parity/mcp-inventory.md`).
+- Inventário MCP (número final da Fase 5): 28 das 30 ferramentas do CRG com equivalente
+  (`refactor` e `apply_refactor` entraram na Fase 5), 2 ausentes por desenho
+  (`embed_graph`, `run_postprocess`), 7 só no Rust (`docs/parity/mcp-inventory.md`).
+  Antes da Fase 5 eram 23 com equivalente e 7 ausentes (incluíam `refactor`,
+  `apply_refactor`, `embed_graph`, `run_postprocess`).
 
 Alvos não atingidos (medidos e documentados, sem plano):
 
@@ -665,5 +671,7 @@ empate difere da do CRG; `python_module_files` sem normalizar `.`.
 5. ~~Fase 3 → **MVP**: binário instalável que substitui o CRG no fluxo de revisão do Claude Code~~ ✅.
 6. ~~Fase 4 (análise de grafo)~~ ✅; Fase 5 conforme o uso real pedir.
 7. ~~Distribuição (release, Homebrew, Action)~~ ✅ entregue; resta o primeiro release.
-8. ~~P1 (paridade e qualidade)~~ ✅. Próximo: P0 (primeiro release, tap; Windows compila) — o
-   `refactor`/`apply_refactor` da Fase 5 fechou (ver `STATUS.md`).
+8. ~~P1 (paridade e qualidade)~~ ✅. Próximo: P0 (primeiro release — com `check_p1.py`
+   como gate manual antes da tag —, tap Homebrew, CI verde no runner e decisão de quem
+   manda na versão/CHANGELOG; Windows compila) — o `refactor`/`apply_refactor` da Fase 5
+   fechou (ver `STATUS.md`).

@@ -2,7 +2,7 @@
 
 `PLANO.md` conta a história; **este arquivo é a lista única e viva do que resta**. Critério:
 todo item tem forma de verificação, evidência e decisão (corrigir, aceitar ou fazer depois).
-Atualizado em 2026-12-01.
+Atualizado em 2026-12-02.
 
 Legenda: ✅ feito e verificado · 🔄 em execução · ⏳ pendente de execução · 🤝 divergência
 aceita/documentada · ❌ bloqueado.
@@ -26,6 +26,9 @@ cargo test --workspace
 | Workflow em runner | `workflow_dispatch` dry-run verde; `ruby -c` e `brew` executados | nunca rodou num runner; verificação local estática (2026-12-01): `bash -n` OK nos 6 scripts, template da fórmula renderiza com os 4 alvos + SHA256SUMS sintético, `--version` = `codegraph 1.0.0` bate com a resolução do dry-run; sem `ruby`/`actionlint` nesta máquina | ⏳ validar antes de anunciar |
 | Windows | workspace compila para Windows; binário publicado é decisão separada | ✅ `cargo check --workspace --all-targets --target x86_64-pc-windows-gnu` 0 erros (`d3d583b`): `mmap.rs` no API do windows-sys 0.61, `nix` sob `cfg(unix)` com fallbacks `tasklist`/`taskkill` em `process.rs` e `daemon stop`, `symbolic-demangle` só fora do Windows (sem demangle C++, divergência documentada) | ✅ compila; falta decidir se o release passa a ter 5º alvo (`windows-gnu`/`msvc`) no `release.yml` |
 | `pr-report` v1 | seções de impacto e lacunas de teste no relatório | `detect_changes` real não devolve esses dados; `action.yml` existe | ⏳ ampliar dados ou declarar v1 sem essas seções |
+| CI verde no runner | `ci.yml`, `security.yml` e `semantic-pr.yml` rodando verdes na `main` | `ci.yml` roda `clippy --workspace -- -D warnings`, sabidamente vermelho em `codegraph-core` (linha "Clippy estrito" em Paridade); comentário do matrix do Windows desatualizado ("excluded until the port", mas o port compila desde `d3d583b`); sem checagem de MSRV (`rust-version = "1.95"` no `Cargo.toml`, matrix só `stable`/`beta`) | ⏳ validar junto com o release |
+| Dono da versão/CHANGELOG | um único caminho de release e de changelog | `release.yml` (tag `v*` manual) e `release-please.yml` (push na `main`, release-type rust) ativos ao mesmo tempo | ⏳ decidir antes de cortar o v1.0.0 |
+| Gate `check_p1.py` antes da tag | `python3 scripts/parity/check_p1.py` executado e registrado no roteiro do release | 151 pisos de paridade; não roda no CI (precisa do CRG Python + `uv`), hoje é só manual | ⏳ incluir no roteiro do primeiro release |
 
 ## Ferramentas e superfície
 
@@ -52,6 +55,7 @@ cargo test --workspace
 | Ordem de pontes com empate; `python_module_files` sem normalizar `.` | igualdade com o CRG | ledger P1 | ⏳ pendente, baixo impacto |
 | Lacunas de paridade por linguagem | ver `PLANO.md` Fase 2 e `docs/parity/baseline.md` | TS `function*`/`#x`; Go `is_test` e nome ambíguo; Java `record`/`receiver_form=expression`; Rust `super::` acima da raiz, `mod` inline, `.rs` solto, alocação por aresta; Python `CONTAINS` de classe aninhada e lista de stdlib 3.15 vs 3.13; Kotlin INHERITS 0.167; Dart CONTAINS 0.833 | ⏳ pendentes, por linguagem, sob demanda |
 | Nós `Directory` e CONTAINS raiz→subdir | não existem no CRG | sonda python 0.958 → 0.902; python-imports 1.000 → 0.909 | 🤝 aceito e medido |
+| Hotspots de complexidade ignoram nós `Test` | decidir: incluir `Test`/`is_test` no `get_complexity_hotspots` ou aceitar a divergência | `get_complexity_hotspots` filtra `kind == "Function"` (`crates/codegraph-graph/src/graph_query/mod.rs`); dívida registrada só no `PLANO.md` Fase 2, sem linha aqui | ⏳ decidir, baixo impacto |
 | Herança no `AnalysisGraph` | igualdade com o CRG | medida e recusada em `docs/parity/analysis-heritage.md`; `GraphQuery` segue herança, `AnalysisGraph` não | 🤝 divergência intencional |
 | Leiden ≠ igraph | ARI registrado, determinístico | `docs/parity/baseline.md`; P1 removeu dependência do cwd | 🤝 aceito (Decisão 3) |
 | Tier LSP `balanced` | substituir heurísticas | `docs/parity/lsp-tier.md`: CALLS cai para 0,429 | 🤝 recusado; `fast` segue padrão |
@@ -63,9 +67,9 @@ cargo test --workspace
 |---|---|---|---|
 | `STATUS.md` único | todo resto com critério/evidência/decisão | este arquivo | ✅ criado |
 | Contradições em `PLANO.md` | texto velho removido onde a P1/Distribution já fechou | `qualified_name`, `import_context`, resolução Rust, Fase 5/Distribuição ✅; ponteiro ao topo para `STATUS.md` | ✅ corrigido (2026-12-01) |
-| Guias legados em `docs/` | sem instrução de produto antigo; ponteiros para README/CLI/Action | `CLEAN_INSTALL`, `AGENTIC_CLI`, `AI_PROVIDERS`, `AGENT_PROMPT_TIERS`, `TESTING` reescritos; `docs/README.md` separa "Current" de "Historical" | ✅ reescrito (2026-12-01) |
+| Guias legados em `docs/` | sem instrução de produto antigo; ponteiros para README/CLI/Action | `CLEAN_INSTALL`, `AGENTIC_CLI`, `AI_PROVIDERS`, `AGENT_PROMPT_TIERS`, `TESTING` ganharam banner "Legacy" e **seguem descrevendo o produto antigo** (SurrealDB, embeddings, LLMs); `docs/README.md` separa "Current" de "Legacy (pending rewrite)" | 🤝 banner suficiente por ora; reescrita ou remoção sob demanda (correção de linha: o ✅ de 2026-12-01 dizia "reescritos" e não era verdade) |
 | Polimento do harness | sem traceback e com diagnóstico útil | `_check_crg_schema` sem `metadata`/sem arquivo, `uv`/`git` ausentes, stdout+stderr em falha, `_emit` reusado no `compare`, seção explícita de divergência de linguagem; URIs `file:` já usam `Path.as_uri()` | ✅ corrigido; `python3 -m unittest discover -s scripts/parity -v` → 31/31 |
-| IDs canônicos em `qualified_name` | mesmo grafo por `.`, absoluto e `./../fx/.` | Fase 2.5 item 1 diz que falta; P1 diz que está canônico | ✅ feito na P1; texto velho a corrigir |
+| IDs canônicos em `qualified_name` | mesmo grafo por `.`, absoluto e `./../fx/.` | Fase 2.5 item 1 e P1 dizem concluído (`docs/parity/p1-baseline.md`); o texto velho do `PLANO.md` já foi corrigido | ✅ feito na P1 |
 
 ## Como atualizar
 
