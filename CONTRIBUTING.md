@@ -1,6 +1,6 @@
 # Contributing to CodeGraph
 
-Thanks for helping improve CodeGraph. This repo is a Rust workspace with multiple crates under `crates/`, plus SurrealDB schemas under `schema/`.
+Thanks for helping improve CodeGraph. This repo is a Rust workspace with multiple crates under `crates/`, and a single SQLite database per project at `.code-review-graph/graph.db`.
 
 ## Quick start
 
@@ -31,18 +31,17 @@ cargo fmt
 - Analyzer implementations: `crates/codegraph-mcp/src/analyzers/`
 - Parser and AST extraction: `crates/codegraph-parser/src/`
 
-### Embeddings and reranking
+### Graph store and schema
 
-- Provider implementations: `crates/codegraph-vector/src/`
-- Runtime config loader (TOML + `.env` + env overrides): `crates/codegraph-core/src/config_manager.rs`
-- Provider-specific config structs: `crates/codegraph-core/src/config_manager.rs` and `crates/codegraph-core/src/rerank_config.rs`
+- SQLite schema (v15, same as `code-review-graph`): `crates/codegraph-graph/src/sqlite_store/`
+- Graph queries over petgraph: `crates/codegraph-graph/src/graph_query/`
+- Analysis (flows, communities, insights): `crates/codegraph-graph/src/analysis/`
 
-### Built-in agent (agentic MCP tools)
+### MCP tools and CLI
 
-- MCP server and tool entrypoints: `crates/codegraph-mcp-server/src/official_server.rs`
-- Agent system prompt (per tier and analysis type): `crates/codegraph-mcp-rig/src/prompts/tier_prompts.rs`
-- Graph tool descriptions the agent reads: `crates/codegraph-mcp-rig/src/tools/graph_tools.rs`
-- Agent LLM provider, model and endpoint resolution: `crates/codegraph-mcp-rig/src/adapter/llm_adapter.rs`
+- Tool schemas and executor: `crates/codegraph-mcp-tools/src/`
+- MCP server: `crates/codegraph-mcp-server/src/official_server.rs`
+- CLI entrypoint: `crates/codegraph-mcp-server/src/bin/codegraph.rs`
 
 ## Adding a new language
 
@@ -71,25 +70,23 @@ If your analyzer depends on external tools (e.g. language servers), add the tool
 
 - `crates/codegraph-mcp/src/analyzers/mod.rs`
 
-## Schema changes (SurrealDB)
+## Schema changes (SQLite)
 
-Schema files live in `schema/`:
+The schema must stay identical to `code-review-graph` v15 and lives in
+`crates/codegraph-graph/src/sqlite_store/` (including `schema_v15.sql`). If you change it:
 
-- `schema/codegraph.surql` (default schema)
-- `schema/codegraph_graph_experimental.surql` (experimental graph-oriented schema)
-
-If you change a schema:
-
-- Update any schema-level tests that validate required functions/indexes.
-- Keep SurrealQL compatible with current SurrealDB parsing rules.
+- Run `cargo test -p codegraph-graph`; `schema_v15.sql` must stay byte-identical to code-review-graph's.
+- Update the storage documentation in `docs/architecture/storage-sqlite.md`.
+- Increment any version marker that forces a rebuild (`GRAPH_SHAPE_VERSION` in
+  `crates/codegraph-mcp/src/indexer.rs`) only when the graph shape itself changes.
 
 ## Documentation updates
 
-If your change affects configuration, providers, or language support, update:
+If your change affects language support, storage, or tool behavior, update:
 
-- `docs/AI_PROVIDERS.md`
-- `docs/AGENT_PROMPT_TIERS.md`
 - `docs/SUPPORTED_LANGUAGES.md`
+- `docs/architecture/` (storage, indexing tiers)
+- `README.md` for user-facing behavior changes
 
 ## Cutting a release
 

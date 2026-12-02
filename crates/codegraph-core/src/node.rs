@@ -1,6 +1,21 @@
 use crate::{Language, Location, Metadata, NodeId, NodeType, SharedStr, generate_node_id};
 use serde::{Deserialize, Serialize};
 
+/// Serde deserializer helper for `Option<String>` content fields.
+///
+/// Historically this transparently decompressed `zstd:`-prefixed payloads (the
+/// deleted `compression` module). The SQLite writer never compressed content and
+/// the only decompression consumer was the removed SurrealDB path, so this is a
+/// plain pass-through kept for the `deserialize_with` call sites.
+pub fn deserialize_content_string<'de, D>(
+    deserializer: D,
+) -> std::result::Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Option::<String>::deserialize(deserializer)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CodeNode {
     pub id: NodeId,

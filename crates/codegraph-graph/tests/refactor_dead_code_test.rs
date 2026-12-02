@@ -3,7 +3,6 @@
 
 use codegraph_graph::refactor::{DeadSymbol, find_dead_code};
 use rusqlite::Connection;
-use std::path::Path;
 use tempfile::TempDir;
 
 struct Db {

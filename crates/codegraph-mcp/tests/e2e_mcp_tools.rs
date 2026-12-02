@@ -163,6 +163,14 @@ async fn test_tool_discovery() -> Result<()> {
         "get_knowledge_gaps",
         "get_surprising_connections",
         "get_suggested_questions",
+        // Fase 5: product tools on top of the graph.
+        "refactor",
+        "apply_refactor",
+        "generate_wiki",
+        "get_wiki_page",
+        "get_docs_section",
+        "list_repos",
+        "cross_repo_search",
     ];
     expected.sort();
     assert_eq!(discovered, expected);
