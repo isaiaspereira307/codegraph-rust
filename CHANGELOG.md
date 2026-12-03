@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed - CI: golden test fixtures became machine-independent
+
+- `refactor_golden` tests passed locally but failed on any other machine: the
+  committed `rename/graph.db` and `rename.json` had absolute paths from the
+  machine that generated them (`/home/isaias/...`) baked in, and the corpus
+  `graph.db` was excluded by the `*.db` ignore rule, so CI opened an empty
+  database (`no such table: nodes`).
+- `rename/graph.db` now points at a stable root (`/tmp/crg-refactor-rename`),
+  `rename.json` uses the `REPO/` placeholder in `qualified_name` too, the test
+  builds the rename repo at that stable root before use, and the corpus
+  `graph.db` is committed (`.gitignore` negation added). Verification:
+  `git clone` of the committed tree in a fresh directory +
+  `cargo test -p codegraph-graph --test refactor_golden` (4/4).
+
 ### Added - Graph visualization (Fase 5)
 
 - `codegraph visualize [PATH]`: port of code-review-graph's `visualize`. Writes a self-contained

@@ -69,17 +69,40 @@ fn strip_repo_prefix(repo: &std::path::Path, text: &str) -> String {
     text.replace(&format!("{}/", repo.display()), "REPO/")
 }
 
+/// Builds the rename repo at the stable root the committed graph.db was written
+/// against (`/tmp/crg-refactor-rename`), so the fixture has no machine-specific
+/// paths. Idempotent and thread-safe: the two rename tests share one build.
 fn rename_fixture_root() -> std::path::PathBuf {
-    let root = fixture("rename/repo");
-    // The built graph is committed next to the repo sources (the
-    // `.code-review-graph/` directory inside the repo is gitignored).
-    let db_dir = root.join(".code-review-graph");
-    let db = db_dir.join("graph.db");
-    if !db.exists() {
-        std::fs::create_dir_all(&db_dir).unwrap();
-        std::fs::copy(fixture("rename/graph.db"), &db).unwrap();
+    static ROOT: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    ROOT.get_or_init(|| {
+        let root = std::path::PathBuf::from("/tmp/crg-refactor-rename");
+        std::fs::remove_dir_all(&root).ok();
+        std::fs::create_dir_all(&root).unwrap();
+        copy_tree(&fixture("rename/repo"), &root).unwrap();
+        std::fs::create_dir_all(root.join(".code-review-graph")).unwrap();
+        std::fs::copy(
+            fixture("rename/graph.db"),
+            root.join(".code-review-graph/graph.db"),
+        )
+        .unwrap();
+        root
+    })
+    .clone()
+}
+
+/// Recursively copies `src` into `dst` (dst may not exist yet).
+fn copy_tree(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dst)?;
+    for entry in std::fs::read_dir(src)? {
+        let entry = entry?;
+        let target = dst.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_tree(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), &target)?;
+        }
     }
-    root
+    Ok(())
 }
 
 #[test]
@@ -109,6 +132,9 @@ fn rename_golden_matches_crg() {
                     for edit in json["edits"].as_array_mut().unwrap() {
                         let file = edit["file"].as_str().unwrap().to_string();
                         edit["file"] = serde_json::Value::String(strip_repo_prefix(&root, &file));
+                    }
+                    if let Some(serde_json::Value::String(qn)) = json.get_mut("qualified_name") {
+                        *qn = strip_repo_prefix(&root, qn);
                     }
                     json
                 }

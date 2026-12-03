@@ -42,7 +42,7 @@
       ],
       "new_name": "show",
       "old_name": "Widget.render",
-      "qualified_name": "/home/isaias/pessoal/meu-token-killer/codegraph-rust/crates/codegraph-graph/tests/fixtures/refactor/rename/repo/app.py::Widget.render",
+      "qualified_name": "REPO/app.py::Widget.render",
       "refactor_id": "REFID",
       "stats": {
         "high": 2,
@@ -75,7 +75,7 @@
       ],
       "new_name": "renamed_app_helper",
       "old_name": "app.py::helper",
-      "qualified_name": "/home/isaias/pessoal/meu-token-killer/codegraph-rust/crates/codegraph-graph/tests/fixtures/refactor/rename/repo/app.py::helper",
+      "qualified_name": "REPO/app.py::helper",
       "refactor_id": "REFID",
       "stats": {
         "high": 2,
@@ -108,7 +108,7 @@
       ],
       "new_name": "renamed_helper",
       "old_name": "helper",
-      "qualified_name": "/home/isaias/pessoal/meu-token-killer/codegraph-rust/crates/codegraph-graph/tests/fixtures/refactor/rename/repo/app.py::helper",
+      "qualified_name": "REPO/app.py::helper",
       "refactor_id": "REFID",
       "stats": {
         "high": 2,
@@ -150,7 +150,7 @@
       ],
       "new_name": "ts_helper",
       "old_name": "lib.ts::helper",
-      "qualified_name": "/home/isaias/pessoal/meu-token-killer/codegraph-rust/crates/codegraph-graph/tests/fixtures/refactor/rename/repo/lib.ts::helper",
+      "qualified_name": "REPO/lib.ts::helper",
       "refactor_id": "REFID",
       "stats": {
         "high": 3,
@@ -183,7 +183,7 @@
       ],
       "new_name": "stay_live",
       "old_name": "live",
-      "qualified_name": "/home/isaias/pessoal/meu-token-killer/codegraph-rust/crates/codegraph-graph/tests/fixtures/refactor/rename/repo/web.ts::live",
+      "qualified_name": "REPO/web.ts::live",
       "refactor_id": "REFID",
       "stats": {
         "high": 2,
@@ -217,7 +217,7 @@
       ],
       "new_name": "used_fn",
       "old_name": "used",
-      "qualified_name": "/home/isaias/pessoal/meu-token-killer/codegraph-rust/crates/codegraph-graph/tests/fixtures/refactor/rename/repo/app.py::used",
+      "qualified_name": "REPO/app.py::used",
       "refactor_id": "REFID",
       "stats": {
         "high": 2,
