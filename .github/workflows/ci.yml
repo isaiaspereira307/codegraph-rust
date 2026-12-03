@@ -116,10 +116,12 @@ jobs:
       run: cargo llvm-cov --workspace --lcov --output-path lcov.info
 
     - name: Upload coverage to Codecov
-      uses: codecov/codecov-action@v3
+      uses: codecov/codecov-action@v5
       with:
         files: lcov.info
-        fail_ci_if_error: true
+        token: ${{ secrets.CODECOV_TOKEN }}
+        # Coverage is advisory: a transient Codecov outage should not fail CI.
+        fail_ci_if_error: false
 
   build:
     name: Build Release
