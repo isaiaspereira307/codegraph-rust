@@ -50,7 +50,7 @@ pub fn run(
     plan.extend(mcp_config::plan_uninstall(&project, selection)?);
     plan.extend(agent_hooks::plan_git_hook_removal(&project)?);
     if purge_index {
-        let index = project.join(".code-review-graph");
+        let index = project.join(codegraph_graph::sqlite_store::DATA_DIR);
         if index.exists() {
             plan.push((index, FileEdit::Delete));
         }

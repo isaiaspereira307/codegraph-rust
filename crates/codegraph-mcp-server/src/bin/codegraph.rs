@@ -115,7 +115,7 @@ enum Commands {
             help = "Harness to remove: claude | codex | both (default both)"
         )]
         hooks: Option<project_init::HookSelection>,
-        #[arg(long, help = "Also delete .code-review-graph/ (the graph database)")]
+        #[arg(long, help = "Also delete .codegraph/ (the graph database)")]
         purge_index: bool,
         #[arg(long, help = "List what would change without writing")]
         dry_run: bool,
@@ -279,7 +279,7 @@ enum Commands {
 
     #[command(
         about = "Index a project or directory",
-        long_about = "Index a project into <project>/.code-review-graph/graph.db \
+        long_about = "Index a project into <project>/.codegraph/graph.db \
                       (code-review-graph schema v15)."
     )]
     Index {
@@ -2089,7 +2089,7 @@ async fn handle_config(action: ConfigAction) -> Result<()> {
     Ok(())
 }
 
-/// Opens `.code-review-graph/graph.db` in the working directory (creating it if absent).
+/// Opens `.codegraph/graph.db` in the working directory (creating it if absent).
 async fn handle_db_check() -> Result<()> {
     use codegraph_graph::sqlite_store::{SCHEMA_VERSION, SqliteGraphStore, db_path};
 

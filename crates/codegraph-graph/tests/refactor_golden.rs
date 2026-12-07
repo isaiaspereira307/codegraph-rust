@@ -79,12 +79,8 @@ fn rename_fixture_root() -> std::path::PathBuf {
         std::fs::remove_dir_all(&root).ok();
         std::fs::create_dir_all(&root).unwrap();
         copy_tree(&fixture("rename/repo"), &root).unwrap();
-        std::fs::create_dir_all(root.join(".code-review-graph")).unwrap();
-        std::fs::copy(
-            fixture("rename/graph.db"),
-            root.join(".code-review-graph/graph.db"),
-        )
-        .unwrap();
+        std::fs::create_dir_all(root.join(".codegraph")).unwrap();
+        std::fs::copy(fixture("rename/graph.db"), root.join(".codegraph/graph.db")).unwrap();
         root
     })
     .clone()
@@ -109,7 +105,7 @@ fn copy_tree(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()
 fn rename_golden_matches_crg() {
     let expected = load_json("rename/rename.json");
     let root = rename_fixture_root();
-    let db = root.join(".code-review-graph").join("graph.db");
+    let db = root.join(".codegraph").join("graph.db");
     let conn = rusqlite::Connection::open(&db).unwrap();
 
     let mut actual = serde_json::Map::new();
@@ -161,7 +157,7 @@ fn rename_golden_matches_crg() {
 fn rename_apply_golden_matches_crg() {
     let expected = load_json("rename/rename.json");
     let root = rename_fixture_root();
-    let db = root.join(".code-review-graph").join("graph.db");
+    let db = root.join(".codegraph").join("graph.db");
     let conn = rusqlite::Connection::open(&db).unwrap();
 
     let preview = codegraph_graph::refactor::rename_preview(&conn, &root, "Widget.render", "show")

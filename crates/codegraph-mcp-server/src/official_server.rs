@@ -629,7 +629,7 @@ impl CodeGraphMCPServer {
     }
 
     #[tool(
-        description = "Generate a markdown wiki from the community structure: one page per community plus an index, written to .code-review-graph/wiki/ in the project. Only changed pages are rewritten unless force is true."
+        description = "Generate a markdown wiki from the community structure: one page per community plus an index, written to .codegraph/wiki/ in the project. Only changed pages are rewritten unless force is true."
     )]
     async fn generate_wiki(
         &self,
@@ -679,7 +679,7 @@ impl CodeGraphMCPServer {
     }
 
     #[tool(
-        description = "List all registered repositories in the multi-repo registry (CRG_HOME/registry.json, shared with code-review-graph). Add repos with the CLI 'register' command."
+        description = "List all registered repositories in the multi-repo registry ($CODEGRAPH_HOME/registry.json, else ~/.codegraph/registry.json). Add repos with the CLI 'register' command."
     )]
     async fn list_repos(&self) -> Result<CallToolResult, McpError> {
         self.call_tool("list_repos", &serde_json::json!({})).await
@@ -881,8 +881,8 @@ impl CodeGraphMCPServer {
 
 /// Open the project's graph database and build the tool executor.
 ///
-/// Reads `<cwd>/.code-review-graph/graph.db` (created empty if absent), the database
-/// `codegraph index` and code-review-graph write.
+/// Reads `<cwd>/.codegraph/graph.db` (created empty if absent), the database
+/// `codegraph index` writes.
 async fn open_executor() -> Result<Arc<GraphToolExecutor>, String> {
     let project_root = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let store = SqliteGraphStore::open(&project_root)

@@ -2,7 +2,7 @@
 # ABOUTME: Usage: python3 compare_wiki.py --repo <dir> [--codegraph BIN] [--crg-project DIR]
 """Generate the wiki with both tools from the same database and ``diff -r`` the trees.
 
-The repository's ``.code-review-graph/graph.db`` is copied into two temporary data
+The repository's ``.codegraph/graph.db`` is copied into two temporary data
 directories, so neither tool reads (or touches) the live file:
 
 * ``rust/graph.db``: ``codegraph wiki --repo <repo> --data-dir rust``;
@@ -50,7 +50,7 @@ def main() -> int:
     )
     args = parser.parse_args()
     repo = args.repo.resolve()
-    db = repo / ".code-review-graph" / "graph.db"
+    db = repo / ".codegraph" / "graph.db"
     if not db.is_file():
         sys.exit(f"{db} not found: run `codegraph build` first")
     binary = args.codegraph

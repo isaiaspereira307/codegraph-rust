@@ -40,7 +40,7 @@ codegraph tool list   # 32 ferramentas do executor; build_or_update_graph só no
 | `get_suggested_questions_tool` | `get_suggested_questions` | |
 | `list_repos_tool` | `list_repos` | relê o registro a cada chamada; sem cache |
 | `cross_repo_search_tool` | `cross_repo_search` | `serve --multi-repo` e `repo_root` por chamada ficam para depois: o servidor Rust atende só o cwd |
-| `generate_wiki_tool` | `generate_wiki` | escreve `.code-review-graph/wiki`; sem cache |
+| `generate_wiki_tool` | `generate_wiki` | escreve `.codegraph/wiki`; sem cache |
 | `get_wiki_page_tool` | `get_wiki_page` | lê a mesma pasta; sem cache; paridade em `docs/parity/wiki.md` |
 | `get_docs_section_tool` | `get_docs_section` | referência embutida reescrita para o `codegraph`, sem a seção `embeddings`; sem cache |
 | `refactor_tool` | `refactor` | modos `dead_code`/`suggest`/`rename`; paridade em `docs/parity/refactor.md` |

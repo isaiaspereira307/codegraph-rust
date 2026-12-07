@@ -169,7 +169,7 @@ fn runtime_failure_has_json_stdout_and_nonzero_exit_status() {
     }
 }
 
-/// Seeds `.code-review-graph/graph.db` with main → helper.
+/// Seeds `.codegraph/graph.db` with main → helper.
 fn seed_graph(project: &std::path::Path) -> (String, String) {
     use codegraph_core::{CodeNode, EdgeType, Language, Location, NodeType};
     use codegraph_graph::{CodeEdge, sqlite_store::SqliteGraphStore};
@@ -263,7 +263,7 @@ fn db_check_reports_the_sqlite_graph() {
         String::from_utf8_lossy(&output.stderr)
     );
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains(".code-review-graph/graph.db"), "{stdout}");
+    assert!(stdout.contains(".codegraph/graph.db"), "{stdout}");
     assert!(stdout.contains("schema 15"), "{stdout}");
     assert!(stdout.contains("2 nodes, 1 edges, 1 files"), "{stdout}");
 }
@@ -322,10 +322,7 @@ fn refactor_rename_persists_the_preview_and_tool_run_applies_it() {
     let refactor_id = rename["refactor_id"].as_str().unwrap().to_string();
     assert_eq!(refactor_id.len(), 8);
     assert!(
-        project
-            .path()
-            .join(".code-review-graph/refactors.db")
-            .is_file(),
+        project.path().join(".codegraph/refactors.db").is_file(),
         "the preview must be persisted for later processes"
     );
 

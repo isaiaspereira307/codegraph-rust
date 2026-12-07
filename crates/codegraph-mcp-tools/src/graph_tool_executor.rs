@@ -1249,14 +1249,14 @@ impl GraphToolExecutor {
         }))
     }
 
-    /// Execute generate_wiki - writes `<project>/.code-review-graph/wiki`, so never cached
+    /// Execute generate_wiki - writes `<project>/.codegraph/wiki`, so never cached
     async fn execute_generate_wiki(&self, params: JsonValue) -> Result<JsonValue> {
         let force = params["force"].as_bool().unwrap_or(false);
         let wiki_dir = self
             .graph_query
             .store()
             .root()
-            .join(".code-review-graph")
+            .join(codegraph_graph::sqlite_store::DATA_DIR)
             .join("wiki");
         let report = crate::wiki::generate_wiki(&self.graph_query, &wiki_dir, force)
             .await
@@ -1279,7 +1279,7 @@ impl GraphToolExecutor {
         }))
     }
 
-    /// Execute get_wiki_page - reads `<project>/.code-review-graph/wiki`, so never cached
+    /// Execute get_wiki_page - reads `<project>/.codegraph/wiki`, so never cached
     fn execute_get_wiki_page(&self, params: JsonValue) -> Result<JsonValue> {
         let name = params["community_name"]
             .as_str()
@@ -1294,7 +1294,7 @@ impl GraphToolExecutor {
             .graph_query
             .store()
             .root()
-            .join(".code-review-graph")
+            .join(codegraph_graph::sqlite_store::DATA_DIR)
             .join("wiki");
         Ok(json!({
             "tool": "get_wiki_page",
@@ -2082,18 +2082,18 @@ mod tests {
         assert!(names.contains(&"generate_wiki".to_string()));
     }
 
-    /// Run `f` with `CRG_HOME` pointing at `home`, holding the shared env lock.
+    /// Run `f` with `CODEGRAPH_HOME` pointing at `home`, holding the shared env lock.
     fn with_crg_home<T>(home: &std::path::Path, f: impl FnOnce() -> T) -> T {
         let _g = crate::registry::ENV_LOCK
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        let prev = std::env::var_os("CRG_HOME");
-        // SAFETY: serialized by ENV_LOCK; no other test thread touches CRG_HOME.
-        unsafe { std::env::set_var("CRG_HOME", home) };
+        let prev = std::env::var_os("CODEGRAPH_HOME");
+        // SAFETY: serialized by ENV_LOCK; no other test thread touches CODEGRAPH_HOME.
+        unsafe { std::env::set_var("CODEGRAPH_HOME", home) };
         let out = f();
         match prev {
-            Some(v) => unsafe { std::env::set_var("CRG_HOME", v) },
-            None => unsafe { std::env::remove_var("CRG_HOME") },
+            Some(v) => unsafe { std::env::set_var("CODEGRAPH_HOME", v) },
+            None => unsafe { std::env::remove_var("CODEGRAPH_HOME") },
         }
         out
     }
@@ -2122,9 +2122,9 @@ mod tests {
         let _g = crate::registry::ENV_LOCK
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        let prev = std::env::var_os("CRG_HOME");
-        // SAFETY: serialized by ENV_LOCK; no other test thread touches CRG_HOME.
-        unsafe { std::env::set_var("CRG_HOME", home.path()) };
+        let prev = std::env::var_os("CODEGRAPH_HOME");
+        // SAFETY: serialized by ENV_LOCK; no other test thread touches CODEGRAPH_HOME.
+        unsafe { std::env::set_var("CODEGRAPH_HOME", home.path()) };
         let first = rt
             .block_on(executor.execute("list_repos", json!({})))
             .unwrap();
@@ -2134,8 +2134,8 @@ mod tests {
             .block_on(executor.execute("list_repos", json!({})))
             .unwrap();
         match prev {
-            Some(v) => unsafe { std::env::set_var("CRG_HOME", v) },
-            None => unsafe { std::env::remove_var("CRG_HOME") },
+            Some(v) => unsafe { std::env::set_var("CODEGRAPH_HOME", v) },
+            None => unsafe { std::env::remove_var("CODEGRAPH_HOME") },
         }
         assert_eq!(first["result"]["repos"], json!([]));
         assert_eq!(first["result"]["status"], "ok");

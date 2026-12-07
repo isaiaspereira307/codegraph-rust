@@ -251,8 +251,7 @@ mod tests {
         // (kind, qualified_name, name, file_path)
         let dir = tempfile::tempdir().unwrap();
         let _store = SqliteGraphStore::open(dir.path()).unwrap();
-        let conn =
-            rusqlite::Connection::open(dir.path().join(".code-review-graph/graph.db")).unwrap();
+        let conn = rusqlite::Connection::open(dir.path().join(".codegraph/graph.db")).unwrap();
         for (kind, qn, name, file) in nodes {
             conn.execute(
                 "INSERT INTO nodes (kind, name, qualified_name, file_path, is_test, extra, updated_at) \

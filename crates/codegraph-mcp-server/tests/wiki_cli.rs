@@ -34,7 +34,7 @@ fn lines(out: &Output) -> Vec<String> {
 #[test]
 fn wiki_writes_pages_and_reports_counts() {
     let repo = tempfile::tempdir().unwrap();
-    let data = repo.path().join(".code-review-graph");
+    let data = repo.path().join(".codegraph");
     copy_fixture_db(&data);
     let repo_arg = repo.path().to_str().unwrap();
 

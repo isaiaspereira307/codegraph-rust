@@ -12,7 +12,7 @@ async fn community_pages_match_crg() {
     let graph_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../codegraph-graph");
     let golden_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/wiki");
     let dir = tempfile::tempdir().unwrap();
-    let db_dir = dir.path().join(".code-review-graph");
+    let db_dir = dir.path().join(".codegraph");
     std::fs::create_dir_all(&db_dir).unwrap();
     std::fs::copy(
         graph_dir.join("tests/fixtures/visualize/graph.db"),
@@ -39,7 +39,7 @@ async fn community_pages_match_crg() {
 fn fixture_query() -> (tempfile::TempDir, GraphQuery) {
     let graph_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../codegraph-graph");
     let dir = tempfile::tempdir().unwrap();
-    let db_dir = dir.path().join(".code-review-graph");
+    let db_dir = dir.path().join(".codegraph");
     std::fs::create_dir_all(&db_dir).unwrap();
     std::fs::copy(
         graph_dir.join("tests/fixtures/visualize/graph.db"),

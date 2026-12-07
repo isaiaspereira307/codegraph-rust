@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 fn open_fixture() -> (tempfile::TempDir, GraphQuery, rusqlite::Connection) {
     let dir = tempfile::tempdir().unwrap();
-    let db_dir = dir.path().join(".code-review-graph");
+    let db_dir = dir.path().join(".codegraph");
     std::fs::create_dir_all(&db_dir).unwrap();
     let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/visualize/graph.db");
     std::fs::copy(src, db_dir.join("graph.db")).unwrap();

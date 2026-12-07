@@ -72,7 +72,7 @@ pub struct VisualizeArgs {
     )]
     pub format: String,
     /// Graph data directory: reads <dir>/graph.db and writes the page and exports there
-    /// (default: <repo>/.code-review-graph)
+    /// (default: <repo>/.codegraph)
     #[arg(long)]
     pub data_dir: Option<PathBuf>,
     /// Write the HTML page to this file instead of <data-dir>/graph.html; d3.v7.min.js (and
@@ -336,7 +336,7 @@ fn run_inner(args: &VisualizeArgs) -> Result<(), Failure> {
     // and exports are written there.
     let data_dir = match &args.data_dir {
         Some(dir) => std::path::absolute(dir).map_err(|e| failed(e.to_string()))?,
-        None => repo.join(".code-review-graph"),
+        None => repo.join(codegraph_graph::sqlite_store::DATA_DIR),
     };
     let db = data_dir.join("graph.db");
     if !db.is_file() {

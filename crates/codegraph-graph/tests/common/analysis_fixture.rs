@@ -35,5 +35,5 @@ pub fn fixture_db(nodes: &[NodeRow], edges: &[EdgeRow]) -> (TempDir, SqliteGraph
 }
 
 pub fn open_conn(root: &std::path::Path) -> Connection {
-    Connection::open(root.join(".code-review-graph/graph.db")).unwrap()
+    Connection::open(root.join(".codegraph/graph.db")).unwrap()
 }

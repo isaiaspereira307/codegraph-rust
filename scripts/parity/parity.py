@@ -332,7 +332,7 @@ def render_markdown(report):
     return "\n".join(lines) + "\n"
 
 
-IGNORED = (".git", "target", "node_modules", ".code-review-graph")
+IGNORED = (".git", "target", "node_modules", ".code-review-graph", ".codegraph")
 GIT = ["git", "-c", "user.name=parity", "-c", "user.email=parity@localhost",
        "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
 TIMEOUT = 600
@@ -389,7 +389,7 @@ def run_pair(src, work, crg_repo, codegraph):
     )
     _run_tool([str(Path(codegraph).resolve()), "index", ".", "-r"], rust_dir, "codegraph index")
     crg_db = crg_dir / ".code-review-graph" / "graph.db"
-    rust_db = rust_dir / ".code-review-graph" / "graph.db"
+    rust_db = rust_dir / ".codegraph" / "graph.db"
     _check_crg_schema(crg_db)
     return compare(load_graph(crg_db, crg_dir), load_graph(rust_db, rust_dir))
 

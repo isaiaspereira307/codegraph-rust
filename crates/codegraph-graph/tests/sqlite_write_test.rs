@@ -49,7 +49,7 @@ fn file_meta(path: &str) -> FileMetadataRecord {
 
 fn open(root: &Path) -> (SqliteGraphStore, Connection) {
     let store = SqliteGraphStore::open(root).unwrap();
-    let conn = Connection::open(root.join(".code-review-graph/graph.db")).unwrap();
+    let conn = Connection::open(root.join(".codegraph/graph.db")).unwrap();
     (store, conn)
 }
 

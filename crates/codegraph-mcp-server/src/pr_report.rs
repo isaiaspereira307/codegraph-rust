@@ -281,7 +281,9 @@ unsafe fn analyze(
     let mut target = target.clone();
     target.project = Some(project.clone());
     let target = &target;
-    let db = project.join(".code-review-graph").join("graph.db");
+    let db = project
+        .join(codegraph_graph::sqlite_store::DATA_DIR)
+        .join("graph.db");
     if !db.is_file() {
         bail!("no graph at {}; run `codegraph build` first", db.display());
     }

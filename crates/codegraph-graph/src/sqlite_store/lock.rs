@@ -1,4 +1,4 @@
-// ABOUTME: Cross-process write lock shared with code-review-graph (.code-review-graph/write.lock).
+// ABOUTME: Cross-process write lock for one repository's graph (.codegraph/write.lock).
 // ABOUTME: Exclusive flock; the holder's PID is written into the file and cleared on release.
 
 use anyhow::{Context, Result};
@@ -16,7 +16,7 @@ pub struct WriteLock {
 impl WriteLock {
     /// `Ok(None)` when another process holds the lock and `blocking` is false.
     pub fn acquire(project_root: &Path, blocking: bool) -> Result<Option<Self>> {
-        let dir = project_root.join(".code-review-graph");
+        let dir = super::data_dir(project_root);
         std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
         let path = dir.join(WRITE_LOCK_NAME);
         let file = OpenOptions::new()

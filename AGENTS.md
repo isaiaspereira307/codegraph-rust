@@ -12,7 +12,7 @@ Bare Cargo commands target only `codegraph-core`; specify `--workspace` or `-p <
 
 - `cargo check --workspace`: check all crates without producing binaries.
 - `cargo build -p codegraph-mcp-server --bin codegraph --features full`: build the CLI with daemon and HTTP features; add `--release` for optimized builds.
-- `./target/debug/codegraph start stdio`: run the built MCP server . The graph lives in `<project>/.code-review-graph/graph.db`, created on first index. Respect `CARGO_TARGET_DIR` when locating binaries.
+- `./target/debug/codegraph start stdio`: run the built MCP server . The graph lives in `<project>/.codegraph/graph.db`, created on first index. Respect `CARGO_TARGET_DIR` when locating binaries.
 - `cargo test -p codegraph-mcp`: test the indexing crate; use `cargo test --workspace` for all crates.
 - `cargo test -p codegraph-mcp-server --lib` and `cargo test -p codegraph-mcp-server --test project_init_integration --test tool_cli_integration`: verify project setup, hook preservation and CLI contracts without live providers.
 - `cargo fmt --all -- --check`: verify formatting; omit `-- --check` to format.

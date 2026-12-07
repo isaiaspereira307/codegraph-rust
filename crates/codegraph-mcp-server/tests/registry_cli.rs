@@ -1,4 +1,4 @@
-// ABOUTME: Exercises `codegraph register|unregister|repos` against a temporary CRG_HOME.
+// ABOUTME: Exercises `codegraph register|unregister|repos` against a temporary CODEGRAPH_HOME.
 // ABOUTME: Runs the built binary so output text and exit codes match CRG's CLI.
 
 use std::{
@@ -11,7 +11,7 @@ fn run(args: &[&str], home: &Path) -> Output {
     Command::new(env!("CARGO_BIN_EXE_codegraph"))
         .args(args)
         .current_dir(home)
-        .env("CRG_HOME", home.join("crg"))
+        .env("CODEGRAPH_HOME", home.join("crg"))
         .env("CODEGRAPH_DEBUG", "0")
         .stdin(Stdio::null())
         .output()

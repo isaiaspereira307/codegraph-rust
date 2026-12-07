@@ -14,7 +14,7 @@ type Edge<'a> = (&'a str, &'a str, &'a str);
 fn fixture(nodes: &[Node], edges: &[Edge]) -> (TempDir, GraphQuery) {
     let dir = tempfile::tempdir().unwrap();
     let store = SqliteGraphStore::open(dir.path()).unwrap();
-    let conn = Connection::open(dir.path().join(".code-review-graph/graph.db")).unwrap();
+    let conn = Connection::open(dir.path().join(".codegraph/graph.db")).unwrap();
     for (kind, qn, file, language) in nodes {
         let name = qn.rsplit("::").next().unwrap();
         conn.execute(

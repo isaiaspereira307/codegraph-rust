@@ -22,7 +22,7 @@ For a file named `codegraph.toml`, select it explicitly with
 The loader also accepts `[performance]` and `[logging]`. Unknown sections and keys
 are ignored silently, including `[embedding]` and `[rerank]` from older releases.
 
-Storage is not configured here. Each project uses `<project>/.code-review-graph/graph.db`,
+Storage is not configured here. Each project uses `<project>/.codegraph/graph.db`,
 the same file and schema (v15) as code-review-graph.
 
 ## Checking what is in effect

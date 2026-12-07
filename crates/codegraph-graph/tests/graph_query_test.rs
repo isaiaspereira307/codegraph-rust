@@ -289,7 +289,7 @@ async fn snapshot_reloads_after_write() {
     assert_eq!(afferent(&q).await, 7);
 
     // A write from another connection (another process in production).
-    let other = Connection::open(dir.path().join(".code-review-graph/graph.db")).unwrap();
+    let other = Connection::open(dir.path().join(".codegraph/graph.db")).unwrap();
     other
         .execute(
             "DELETE FROM edges WHERE source_qualified LIKE '%::d7' OR source_qualified LIKE '%::d6'",
@@ -869,7 +869,7 @@ async fn analysis_graph_reloads_after_another_connection_writes() {
     let (_store, q) = fixture(dir.path()).await;
     let before = run_all_analysis_tools(&q).await;
 
-    let other = Connection::open(dir.path().join(".code-review-graph/graph.db")).unwrap();
+    let other = Connection::open(dir.path().join(".codegraph/graph.db")).unwrap();
     other
         .execute("DELETE FROM edges WHERE source_qualified LIKE '%::d6'", [])
         .unwrap();

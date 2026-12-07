@@ -31,7 +31,7 @@ impl std::ops::Deref for Fixture {
 
 fn open_fixture_with_sql(sql: &str) -> Fixture {
     let dir = tempfile::tempdir().unwrap();
-    let db_dir = dir.path().join(".code-review-graph");
+    let db_dir = dir.path().join(".codegraph");
     std::fs::create_dir_all(&db_dir).unwrap();
     std::fs::copy(fixture_dir().join("graph.db"), db_dir.join("graph.db")).unwrap();
     if !sql.is_empty() {
@@ -211,7 +211,7 @@ async fn payload_drops_edges_with_an_empty_end() {
 #[tokio::test]
 async fn payload_reports_a_broken_metadata_table() {
     let q = open_fixture();
-    let db = q._dir.path().join(".code-review-graph/graph.db");
+    let db = q._dir.path().join(".codegraph/graph.db");
     rusqlite::Connection::open(db)
         .unwrap()
         .execute_batch("drop table metadata;")

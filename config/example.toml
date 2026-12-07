@@ -22,5 +22,5 @@ exclude_patterns = ["**/node_modules/**", "**/target/**", "**/.git/**", "**/dist
 # [llm]
 # context_window = 128000
 
-# Storage has no section here: each project uses <project>/.code-review-graph/graph.db
+# Storage has no section here: each project uses <project>/.codegraph/graph.db
 # (the code-review-graph v15 schema).

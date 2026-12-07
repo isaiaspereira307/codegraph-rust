@@ -83,10 +83,7 @@ fn refactors_db_lives_inside_data_dir_and_coexists_with_graph_db() {
     let graph_db = codegraph_graph::sqlite_store::db_path(root);
     let _store = codegraph_graph::sqlite_store::SqliteGraphStore::open(root).unwrap();
     let pending_db = codegraph_graph::refactor::pending::pending_db_path(root);
-    assert_eq!(
-        pending_db,
-        root.join(".code-review-graph").join("refactors.db")
-    );
+    assert_eq!(pending_db, root.join(".codegraph").join("refactors.db"));
     assert!(pending_db.is_file());
     assert!(graph_db.is_file());
     assert_ne!(pending_db, graph_db);

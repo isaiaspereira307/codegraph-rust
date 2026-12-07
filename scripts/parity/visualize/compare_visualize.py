@@ -2,11 +2,11 @@
 # ABOUTME: Usage: python3 compare_visualize.py --repo <dir> [--seed-symbol X] [--codegraph BIN] [--crg-project DIR]
 """Compare the ``graphData`` payload of both tools' ``graph.html`` on the same database.
 
-The repository's ``.code-review-graph/graph.db`` is copied twice into a temporary
+The repository's ``.codegraph/graph.db`` is copied twice into a temporary
 directory, so neither tool reads (or touches) the live file:
 
-* ``rust/repo/.code-review-graph/graph.db``: ``codegraph visualize rust/repo
-  --data-dir rust/out`` (the Rust side always reads ``<repo>/.code-review-graph``);
+* ``rust/repo/.codegraph/graph.db``: ``codegraph visualize rust/repo
+  --data-dir rust/out`` (the Rust side always reads ``<repo>/.codegraph``);
 * ``crg/graph.db``: ``code-review-graph visualize --repo <repo> --data-dir crg``
   (CRG reads ``graph.db`` from ``--data-dir``; ``--repo`` must be the real
   checkout, because CRG refuses a graph whose absolute paths name another root).
@@ -125,8 +125,8 @@ def split_page(html_path: Path) -> tuple[dict, str]:
 def run_case(name, extra, args, work: Path) -> int:
     case = work / name
     rust_repo = case / "rust" / "repo"
-    (rust_repo / ".code-review-graph").mkdir(parents=True)
-    shutil.copy2(args.db, rust_repo / ".code-review-graph" / "graph.db")
+    (rust_repo / ".codegraph").mkdir(parents=True)
+    shutil.copy2(args.db, rust_repo / ".codegraph" / "graph.db")
     rust_out = case / "rust" / "out"
     crg_dir = case / "crg"
     crg_dir.mkdir(parents=True)
@@ -177,7 +177,7 @@ def main() -> int:
     args = parser.parse_args()
     args.repo = args.repo.resolve()
     args.crg_project = args.crg_project.resolve()
-    args.db = args.repo / ".code-review-graph" / "graph.db"
+    args.db = args.repo / ".codegraph" / "graph.db"
     if not args.db.is_file():
         sys.exit(f"no graph at {args.db}; run `codegraph build` first")
     if args.codegraph is None:

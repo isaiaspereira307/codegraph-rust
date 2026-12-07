@@ -212,7 +212,7 @@ fn init_indexes_selected_project_using_its_env_after_guidance_is_written() {
     assert_eq!(state["stats"]["files"], 1);
     assert_eq!(state["stats"]["complete"], true);
     assert_eq!(state["stats"]["inference_texts"], 0);
-    assert!(project.path().join(".code-review-graph/graph.db").exists());
+    assert!(project.path().join(".codegraph/graph.db").exists());
     assert!(project.path().join("AGENTS.md").exists());
     assert!(!invoking.path().join("AGENTS.md").exists());
 }

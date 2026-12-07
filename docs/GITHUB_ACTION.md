@@ -77,7 +77,7 @@ it posted itself (identified by a hidden marker and the author).
 
 ## Caching
 
-`.code-review-graph` is cached with `actions/cache` keyed on the OS and the lockfiles
+`.codegraph` is cached with `actions/cache` keyed on the OS and the lockfiles
 (`Cargo.lock`, `package-lock.json`, `uv.lock`, `go.sum`). On a cache hit the Action runs
 `codegraph update .` and falls back to a full `codegraph build .` if the restored database is
 unusable.

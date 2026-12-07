@@ -1,4 +1,4 @@
-// ABOUTME: Multi-repo registry at $CRG_HOME/registry.json, shared with code-review-graph.
+// ABOUTME: Multi-repo registry at $CODEGRAPH_HOME/registry.json (default ~/.codegraph).
 // ABOUTME: Entries are raw JSON maps so unknown keys survive round trips; writes are atomic.
 
 use std::path::{Path, PathBuf};
@@ -12,15 +12,15 @@ use serde_json::{Map, Value};
 #[cfg(test)]
 pub(crate) static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// `$CRG_HOME/registry.json` (non-empty after trim, `~` expanded), else
-/// `<home>/.code-review-graph/registry.json`.
+/// `$CODEGRAPH_HOME/registry.json` (non-empty after trim, `~` expanded), else
+/// `<home>/.codegraph/registry.json`.
 pub fn default_registry_path() -> PathBuf {
-    let home = std::env::var("CRG_HOME").unwrap_or_default();
+    let home = std::env::var("CODEGRAPH_HOME").unwrap_or_default();
     let home = home.trim();
     let dir = if home.is_empty() {
         dirs::home_dir()
             .unwrap_or_else(|| PathBuf::from("."))
-            .join(".code-review-graph")
+            .join(".codegraph")
     } else if home == "~" {
         dirs::home_dir().unwrap_or_else(|| PathBuf::from(home))
     } else if let Some(rest) = home.strip_prefix("~/") {
@@ -162,12 +162,12 @@ impl Registry {
         if !resolved.is_dir() {
             return Err(anyhow!("Path is not a directory: {}", resolved.display()));
         }
-        if ![".git", ".svn", ".code-review-graph"]
+        if ![".git", ".svn", codegraph_graph::sqlite_store::DATA_DIR]
             .iter()
             .any(|m| resolved.join(m).exists())
         {
             return Err(anyhow!(
-                "Path does not look like a repository (no .git, .svn, or .code-review-graph): {}",
+                "Path does not look like a repository (no .git, .svn, or .codegraph): {}",
                 resolved.display()
             ));
         }
@@ -550,16 +550,16 @@ mod tests {
     }
 
     #[test]
-    fn crg_home_env_redirects_path() {
+    fn codegraph_home_env_redirects_path() {
         let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let tmp = TempDir::new().unwrap();
-        let prev = std::env::var_os("CRG_HOME");
-        // SAFETY: serialized by ENV_LOCK; no other test thread touches CRG_HOME.
-        unsafe { std::env::set_var("CRG_HOME", tmp.path()) };
+        let prev = std::env::var_os("CODEGRAPH_HOME");
+        // SAFETY: serialized by ENV_LOCK; no other test thread touches CODEGRAPH_HOME.
+        unsafe { std::env::set_var("CODEGRAPH_HOME", tmp.path()) };
         let got = default_registry_path();
         match prev {
-            Some(v) => unsafe { std::env::set_var("CRG_HOME", v) },
-            None => unsafe { std::env::remove_var("CRG_HOME") },
+            Some(v) => unsafe { std::env::set_var("CODEGRAPH_HOME", v) },
+            None => unsafe { std::env::remove_var("CODEGRAPH_HOME") },
         }
         assert_eq!(got, tmp.path().join("registry.json"));
     }

@@ -24,9 +24,7 @@ fn version_error(found: Option<&str>, path: &Path) -> String {
         Some(v) if v < SCHEMA_VERSION => format!(
             "graph.db schema version {v} is not supported (expected {SCHEMA_VERSION}): {path} \
              was written by an older code-review-graph (2.3.x writes 9). Upgrade \
-             code-review-graph to 2.4.0+ and run `code-review-graph update`, or {reindex}. \
-             If code-review-graph hooks keep rewriting it, disable them for this repository \
-             (see docs/architecture/storage-sqlite.md)"
+             code-review-graph to 2.4.0+ and run `code-review-graph update`, or {reindex}"
         ),
         Some(v) => format!(
             "graph.db schema version {v} is not supported (expected {SCHEMA_VERSION}): {path} \

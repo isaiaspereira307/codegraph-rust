@@ -774,7 +774,7 @@ impl GraphToolSchemas {
         ToolSchema {
             name: "generate_wiki".to_string(),
             description: "Generate a markdown wiki from the community structure: one page per \
-                community plus an index, written to .code-review-graph/wiki/ in the project. \
+                community plus an index, written to .codegraph/wiki/ in the project. \
                 Only pages whose content changed are rewritten unless force is true."
                 .to_string(),
             parameters: json!({
@@ -913,8 +913,7 @@ impl GraphToolSchemas {
         ToolSchema {
             name: "list_repos".to_string(),
             description: "List all registered repositories in the multi-repo registry \
-                ($CRG_HOME/registry.json, else ~/.code-review-graph/registry.json, shared with \
-                code-review-graph). Use the CLI 'register' command to add repos. Reads one small \
+                ($CODEGRAPH_HOME/registry.json, else ~/.codegraph/registry.json). Use the CLI 'register' command to add repos. Reads one small \
                 JSON file; no graph database and no Git."
                 .to_string(),
             parameters: json!({ "type": "object", "properties": {}, "required": [] }),

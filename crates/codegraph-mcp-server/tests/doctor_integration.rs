@@ -1,5 +1,5 @@
 // ABOUTME: Exercises `codegraph doctor` on temporary projects: missing, healthy, old-schema and suffixed graph databases.
-// ABOUTME: HOME and PATH are isolated so the machine's own code-review-graph and hooks cannot leak in.
+// ABOUTME: HOME and PATH are isolated so the machine's own hooks and MCP entries cannot leak in.
 
 use rusqlite::Connection;
 use serde_json::Value;
@@ -51,7 +51,7 @@ fn build(directory: &Path) {
 }
 
 #[test]
-fn json_has_all_eight_checks_in_order() {
+fn json_has_all_seven_checks_in_order() {
     let project = tempfile::tempdir().unwrap();
     let (list, _) = checks(project.path());
     let names: Vec<_> = list.iter().map(|c| c["name"].as_str().unwrap()).collect();
@@ -59,7 +59,6 @@ fn json_has_all_eight_checks_in_order() {
         names,
         [
             "binary",
-            "crg",
             "graph_db",
             "hooks",
             "git_hook",
@@ -81,15 +80,29 @@ fn missing_graph_fails_with_a_fix_and_exit_code_one() {
 }
 
 #[test]
+fn legacy_index_is_named_but_not_read() {
+    let project = tempfile::tempdir().unwrap();
+    let legacy = project.path().join(".code-review-graph");
+    fs::create_dir(&legacy).unwrap();
+    fs::write(legacy.join("graph.db"), "").unwrap();
+    let (list, code) = checks(project.path());
+    let graph_db = list.iter().find(|c| c["name"] == "graph_db").unwrap();
+    assert_eq!(graph_db["status"], "fail");
+    assert_eq!(code, 1);
+    let detail = graph_db["detail"].as_str().unwrap();
+    assert!(detail.contains(".code-review-graph") && detail.contains(".codegraph/"), "{detail}");
+}
+
+#[test]
 fn built_graph_is_ok_and_doctor_writes_nothing() {
     let project = tempfile::tempdir().unwrap();
     build(project.path());
-    let before = fs::read(project.path().join(".code-review-graph/graph.db")).unwrap();
+    let before = fs::read(project.path().join(".codegraph/graph.db")).unwrap();
     let (list, code) = checks(project.path());
     assert_eq!(status(&list, "graph_db"), "ok");
     assert_eq!(code, 0);
     assert_eq!(
-        fs::read(project.path().join(".code-review-graph/graph.db")).unwrap(),
+        fs::read(project.path().join(".codegraph/graph.db")).unwrap(),
         before
     );
 }
@@ -98,7 +111,7 @@ fn built_graph_is_ok_and_doctor_writes_nothing() {
 fn old_schema_residual_suffix_and_corrupt_database_are_reported() {
     let project = tempfile::tempdir().unwrap();
     build(project.path());
-    let db = project.path().join(".code-review-graph/graph.db");
+    let db = project.path().join(".codegraph/graph.db");
 
     let conn = Connection::open(&db).unwrap();
     conn.execute(

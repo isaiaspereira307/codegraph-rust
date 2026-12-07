@@ -16,7 +16,7 @@ impl Fixture {
     async fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
         let store = SqliteGraphStore::open(dir.path()).unwrap();
-        let db = dir.path().join(".code-review-graph").join("graph.db");
+        let db = dir.path().join(".codegraph").join("graph.db");
         let conn = rusqlite::Connection::open(&db).unwrap();
         // 3 dead functions, 1 live caller
         for (name, line) in [

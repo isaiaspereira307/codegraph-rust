@@ -8,7 +8,6 @@ use rusqlite::{Connection, OpenFlags};
 use serde::Serialize;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -47,7 +46,6 @@ pub fn run_checks(project: &Path) -> Vec<Check> {
         .unwrap_or_else(|_| project.to_path_buf());
     vec![
         check_binary(),
-        check_crg(&project),
         check_graph_db(&project),
         check_hooks(&project),
         check_git_hook(&project),
@@ -98,75 +96,22 @@ fn check_binary() -> Check {
     )
 }
 
-fn parse_version(text: &str) -> Option<(u32, u32, u32)> {
-    let token = text
-        .split_whitespace()
-        .find(|t| t.chars().next().is_some_and(|c| c.is_ascii_digit()))?;
-    let mut parts = token.split('.').map(|p| {
-        p.trim_matches(|c: char| !c.is_ascii_digit())
-            .parse::<u32>()
-            .ok()
-    });
-    Some((
-        parts.next()??,
-        parts.next()??,
-        parts.next().flatten().unwrap_or(0),
-    ))
-}
-
-fn check_crg(project: &Path) -> Check {
-    let Ok(output) = Command::new("code-review-graph").arg("--version").output() else {
-        return check(
-            "crg",
-            Status::Ok,
-            "code-review-graph is not installed",
-            None,
-        );
-    };
-    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    let Some(version) = parse_version(&text) else {
-        return check("crg", Status::Ok, text.clone(), None);
-    };
-    if version >= (2, 4, 0) {
-        return check("crg", Status::Ok, format!("{text} writes schema 15"), None);
-    }
-    let global_hooks = dirs::home_dir()
-        .map(|home| home.join(".claude").join("settings.json"))
-        .and_then(|path| std::fs::read_to_string(path).ok())
-        .is_some_and(|text| text.contains("code-review-graph"));
-    let marker = project
-        .join(".code-review-graph")
-        .join("crg-hooks-off")
-        .exists();
-    if global_hooks && !marker {
-        return check(
-            "crg",
-            Status::Warn,
-            format!(
-                "code-review-graph {text} writes schema 9 and its global hooks run in this project"
-            ),
-            Some(
-                "touch .code-review-graph/crg-hooks-off (and skip the hooks there), or upgrade code-review-graph to 2.4.0+",
-            ),
-        );
-    }
-    check(
-        "crg",
-        Status::Ok,
-        format!("{text} (schema 9), its hooks do not run here"),
-        None,
-    )
-}
-
 fn check_graph_db(project: &Path) -> Check {
-    let path = project.join(".code-review-graph").join("graph.db");
+    let path = codegraph_graph::sqlite_store::db_path(project);
     if !path.exists() {
-        return check(
-            "graph_db",
-            Status::Fail,
-            format!("{} does not exist", path.display()),
-            Some("codegraph build ."),
-        );
+        // Indexes written before the data directory moved to `.codegraph/` are not read.
+        let legacy = project.join(".code-review-graph").join("graph.db");
+        let detail = if legacy.exists() {
+            format!(
+                "{} does not exist ({} is not read: codegraph now keeps its index in {}/)",
+                path.display(),
+                legacy.display(),
+                codegraph_graph::sqlite_store::DATA_DIR
+            )
+        } else {
+            format!("{} does not exist", path.display())
+        };
+        return check("graph_db", Status::Fail, detail, Some("codegraph build ."));
     }
     let conn = match Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY) {
         Ok(conn) => conn,
@@ -197,7 +142,7 @@ fn check_graph_db(project: &Path) -> Check {
                     other.unwrap_or_else(|| "missing".into())
                 ),
                 Some(
-                    "delete .code-review-graph/graph.db and run `codegraph build .` (see docs/architecture/storage-sqlite.md)",
+                    "delete .codegraph/graph.db and run `codegraph build .` (see docs/architecture/storage-sqlite.md)",
                 ),
             );
         }
@@ -338,7 +283,7 @@ fn check_mcp(project: &Path) -> Check {
 }
 
 fn check_write_lock(project: &Path) -> Check {
-    let path = project.join(".code-review-graph").join("write.lock");
+    let path = codegraph_graph::sqlite_store::data_dir(project).join("write.lock");
     let pid = std::fs::read_to_string(&path)
         .ok()
         .and_then(|t| t.trim().parse::<u32>().ok());

@@ -137,7 +137,7 @@ fn invalid_json_fails_before_any_file_changes() {
 #[test]
 fn purge_index_is_the_only_way_to_delete_the_graph() {
     let project = project();
-    let index = project.path().join(".code-review-graph");
+    let index = project.path().join(".codegraph");
     fs::create_dir(&index).unwrap();
     fs::write(index.join("graph.db"), b"x").unwrap();
     ok(&run(&["uninstall"], project.path()));

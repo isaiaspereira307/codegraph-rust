@@ -24,7 +24,7 @@ impl Fixture {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().to_path_buf();
         let store = SqliteGraphStore::open(dir.path()).unwrap();
-        let db = dir.path().join(".code-review-graph").join("graph.db");
+        let db = dir.path().join(".codegraph").join("graph.db");
         let conn = rusqlite::Connection::open(&db).unwrap();
         let root_str = dir.path().display().to_string().replace('\\', "/");
         let util = format!("{root_str}/pkg/util.py");

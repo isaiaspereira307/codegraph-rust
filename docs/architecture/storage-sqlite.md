@@ -1,8 +1,14 @@
 # SQLite storage (code-review-graph v15 schema)
 
-CodeGraph stores each repository's graph in `<repo>/.code-review-graph/graph.db`, the same
-file and schema that code-review-graph (CRG) 2.4 uses. Either tool can read a database the
-other wrote. Code: `crates/codegraph-graph/src/sqlite_store/`.
+CodeGraph stores each repository's graph in `<repo>/.codegraph/graph.db` (`DATA_DIR` in
+`sqlite_store/mod.rs`), using the schema code-review-graph (CRG) 2.4 writes. CRG keeps its own
+database in `.code-review-graph/`; the two tools no longer share a file, lock or registry, but
+a CRG database can still be read with `--data-dir` (`visualize`, `wiki`, `refactor`) or a
+registry entry's `data_dir`. Code: `crates/codegraph-graph/src/sqlite_store/`.
+
+Indexes written before the move (in `.code-review-graph/`) are not read or migrated;
+`codegraph doctor` reports one when `.codegraph/graph.db` is missing. Rebuild with
+`codegraph build .`.
 
 ## Schema
 
@@ -14,27 +20,6 @@ other wrote. Code: `crates/codegraph-graph/src/sqlite_store/`.
   the fix (upgrade CRG and `code-review-graph update`, or delete the file and run
   `codegraph index`). CodeGraph never runs migrations.
 
-## Coexisting with an installed code-review-graph
-
-CRG 2.3.x writes schema 9, which CodeGraph refuses. CRG's Claude Code hooks (`status` on
-SessionStart, `update` after Edit/Write) rewrite the database on every session, so deleting it
-once is not enough. Two ways out:
-
-1. Upgrade CRG to 2.4.0+ (schema 15). Both tools then share the file. Each `update` rewrites
-   the nodes with CRG's extractor, so pick one writer per repository.
-2. Keep CRG 2.3.x and make its hooks skip repositories that CodeGraph owns. CRG has no
-   per-repository switch, so the guard lives in the hook command; the convention is a marker
-   file `.code-review-graph/crg-hooks-off` (ignored by the directory's own `.gitignore`):
-
-   ```sh
-   root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
-   [ -e "$root/.code-review-graph/crg-hooks-off" ] && exit 0
-   code-review-graph update --skip-flows --repo "$root"
-   ```
-
-   Then, in the repository: `rm .code-review-graph/graph.db*`,
-   `touch .code-review-graph/crg-hooks-off`, `codegraph index . -r`. Also leave CRG's MCP
-   server disabled there (`disabledMcpjsonServers` in `.claude/settings.local.json`).
 - `schema_cg.sql` adds Rust-only tables that CRG ignores:
 
 | Table | Holds |
@@ -79,8 +64,8 @@ the review `risk_score` read these tables; CRG-written rows are read the same wa
 
 ## Concurrency
 
-The database is opened in WAL mode with a 5 s busy timeout. Writers take the same advisory
-`flock` CRG uses, `.code-review-graph/write.lock`.
+The database is opened in WAL mode with a 5 s busy timeout. Writers take an advisory
+`flock` on `.codegraph/write.lock`.
 
 ## Identity
 

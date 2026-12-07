@@ -15,9 +15,9 @@ How the fixture ``crates/codegraph-graph/tests/fixtures/visualize/graph.db`` was
     find "$T" -name __pycache__ -prune -exec rm -rf {} \\;
     find "$T" -name target -prune -exec rm -rf {} \\;
     (cd "$T" && "$OLDPWD"/target/debug/codegraph build .)
-    sqlite3 "$T"/.code-review-graph/graph.db \\
+    sqlite3 "$T"/.codegraph/graph.db \\
         'PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE; VACUUM;'
-    cp "$T"/.code-review-graph/graph.db crates/codegraph-graph/tests/fixtures/visualize/graph.db
+    cp "$T"/.codegraph/graph.db crates/codegraph-graph/tests/fixtures/visualize/graph.db
 
 Regenerate the goldens with::
 

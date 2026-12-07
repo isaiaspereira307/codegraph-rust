@@ -4,8 +4,9 @@ CodeGraph indexes a repository into a local SQLite knowledge graph and gives AI 
 deterministic answers about it: who calls this, what depends on it, what a change puts at risk.
 One Rust binary; no model provider and no database server to run.
 
-It uses the same on-disk graph as [code-review-graph](https://github.com/tirth8205/code-review-graph)
-(schema v15, `.code-review-graph/graph.db`), so either tool can read the other's index.
+It uses the same graph schema as [code-review-graph](https://github.com/tirth8205/code-review-graph)
+(v15), but keeps its own index in `.codegraph/graph.db`, so the two tools never write to each
+other's files.
 
 ## Why
 
@@ -113,7 +114,7 @@ An opt-in git post-commit hook keeps the graph fresh: `codegraph hooks git insta
 ## Visualizing the graph
 
 `codegraph visualize` is a port of code-review-graph's `visualize`: the same pages, data and
-exports, written to `.code-review-graph/` (or to `--data-dir`, which also holds the `graph.db` it
+exports, written to `.codegraph/` (or to `--data-dir`, which also holds the `graph.db` it
 reads). It is a CLI command only, as in
 code-review-graph; there is no MCP tool.
 
@@ -175,13 +176,15 @@ args = ["start", "stdio"]
 
 ## Storage and the other tool
 
-The graph is one SQLite file per repository, WAL mode: many readers, one writer. Writers take
-`.code-review-graph/write.lock`, shared with code-review-graph, so a running server keeps serving
-during a rebuild.
+The graph is one SQLite file per repository, `.codegraph/graph.db`, in WAL mode: many readers,
+one writer. Writers take `.codegraph/write.lock`, so a running server keeps serving during a
+rebuild. The multi-repo registry is `$CODEGRAPH_HOME/registry.json`, else
+`~/.codegraph/registry.json`.
 
-code-review-graph 2.3.x writes schema 9, which codegraph refuses to open. If its global hooks run
-in your project, create `.code-review-graph/crg-hooks-off` (and make the hooks skip such projects),
-or upgrade it to 2.4.0+. `codegraph doctor` flags this. Details and kind mappings:
+Releases up to 1.0.0 kept the index in `.code-review-graph/`, code-review-graph's own directory. That
+directory is no longer read: run `codegraph build .` once to rebuild into `.codegraph/`
+(`codegraph doctor` points this out), then delete the old directory if code-review-graph does
+not use it. Details and kind mappings:
 [docs/architecture/storage-sqlite.md](docs/architecture/storage-sqlite.md).
 
 ## Languages and indexing tiers

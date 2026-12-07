@@ -105,7 +105,7 @@ async fn incremental_catalog_matches_full_graph_and_removes_stale_definitions() 
     assert!(cold.complete);
     assert_eq!(cold.files, 2);
     let storage = indexer.graph_store();
-    assert!(storage.root().join(".code-review-graph/graph.db").is_file());
+    assert!(storage.root().join(".codegraph/graph.db").is_file());
     let before_metadata = file_metadata(&storage)?;
     let calls = |storage: &SqliteGraphStore| -> Result<Vec<(String, Value)>> {
         let prefix = format!("{}/", dir.path().to_string_lossy());

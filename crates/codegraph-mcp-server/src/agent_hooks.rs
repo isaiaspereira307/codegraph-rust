@@ -53,7 +53,7 @@ pub enum GitHookAction {
 
 const GIT_BLOCK_START: &str = "# >>> codegraph post-commit >>>";
 const GIT_BLOCK_END: &str = "# <<< codegraph post-commit <<<";
-const GIT_BLOCK_BODY: &str = "if [ ! -f .code-review-graph/crg-hooks-off ] && command -v codegraph >/dev/null 2>&1; then\n  root=$(git rev-parse --show-toplevel) && (codegraph update \"$root\" --skip-flows >/dev/null 2>&1 &)\nfi";
+const GIT_BLOCK_BODY: &str = "if command -v codegraph >/dev/null 2>&1; then\n  root=$(git rev-parse --show-toplevel) && (codegraph update \"$root\" --skip-flows >/dev/null 2>&1 &)\nfi";
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 pub enum Harness {

@@ -11,7 +11,7 @@ const SEED: &str = "/tmp/cgviz.SVKXpt/python/app/core.py::Base.run";
 /// A temporary repository holding a copy of the fixture graph.
 fn repo() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
-    copy_fixture_db(&dir.path().join(".code-review-graph"));
+    copy_fixture_db(&dir.path().join(".codegraph"));
     dir
 }
 
@@ -49,7 +49,7 @@ fn stderr(out: &Output) -> String {
 fn html_path(repo: &Path) -> PathBuf {
     std::path::absolute(repo)
         .unwrap()
-        .join(".code-review-graph")
+        .join(".codegraph")
         .join("graph.html")
 }
 
@@ -216,9 +216,7 @@ fn visualize_rejects_svg() {
 }
 
 fn data_dir(repo: &Path) -> PathBuf {
-    std::path::absolute(repo)
-        .unwrap()
-        .join(".code-review-graph")
+    std::path::absolute(repo).unwrap().join(".codegraph")
 }
 
 #[test]
@@ -330,7 +328,7 @@ fn visualize_without_graph_fails() {
         "{}",
         stderr(&out)
     );
-    assert!(!empty.path().join(".code-review-graph").exists());
+    assert!(!empty.path().join(".codegraph").exists());
 }
 
 fn git(dir: &Path, args: &[&str]) {
@@ -350,7 +348,7 @@ fn visualize_seed_changed_without_changes() {
     std::fs::write(repo.path().join("zz_not_in_graph.py"), "x = 1\n").unwrap();
     git(repo.path(), &["add", "zz_not_in_graph.py"]);
     git(repo.path(), &["commit", "-q", "-m", "init"]);
-    let db_dir = repo.path().join(".code-review-graph");
+    let db_dir = repo.path().join(".codegraph");
     copy_fixture_db(&db_dir);
     let out = run(
         repo.path(),
@@ -392,7 +390,7 @@ fn visualize_data_dir_is_where_the_graph_lives() {
     );
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     assert!(data_dir.join("graph.json").is_file());
-    assert!(!repo.path().join(".code-review-graph").exists());
+    assert!(!repo.path().join(".codegraph").exists());
 }
 
 #[test]
@@ -426,7 +424,7 @@ fn git_repo() -> tempfile::TempDir {
     std::fs::write(repo.path().join("tracked.py"), "x = 1\n").unwrap();
     git(repo.path(), &["add", "."]);
     git(repo.path(), &["commit", "-q", "-m", "init"]);
-    copy_fixture_db(&repo.path().join(".code-review-graph"));
+    copy_fixture_db(&repo.path().join(".codegraph"));
     repo
 }
 
@@ -490,7 +488,7 @@ fn get(addr: std::net::SocketAddr, request: &str) -> String {
 /// next to the graph database, its WAL and the write lock.
 fn serve_store_dir() -> (tempfile::TempDir, std::net::SocketAddr) {
     let root = tempfile::tempdir().unwrap();
-    let out_dir = root.path().join(".code-review-graph");
+    let out_dir = root.path().join(".codegraph");
     std::fs::create_dir_all(&out_dir).unwrap();
     std::fs::write(out_dir.join("graph.html"), "<html>ok</html>").unwrap();
     std::fs::write(out_dir.join("graph.data.js"), "window.x = 1;").unwrap();
@@ -646,11 +644,11 @@ fn visualize_output_rejects_non_html_targets() {
     assert_eq!(out.status.code(), Some(2));
     assert!(stderr(&out).contains("--output only applies to --format html"));
 
-    let out = run(repo.path(), &["-o", ".code-review-graph/graph.db"]);
+    let out = run(repo.path(), &["-o", ".codegraph/graph.db"]);
     assert_eq!(out.status.code(), Some(2));
     assert!(stderr(&out).contains("--output must be an .html file"));
 
-    let out = run(repo.path(), &["-o", ".code-review-graph"]);
+    let out = run(repo.path(), &["-o", ".codegraph"]);
     assert_eq!(out.status.code(), Some(2));
     assert!(stderr(&out).contains("--output must name a file"));
 }

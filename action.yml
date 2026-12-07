@@ -81,7 +81,7 @@ runs:
     - name: Cache knowledge graph
       uses: actions/cache@v4
       with:
-        path: .code-review-graph
+        path: .codegraph
         key: codegraph-schema15-${{ runner.os }}-${{ hashFiles('**/Cargo.lock', '**/package-lock.json', '**/uv.lock', '**/go.sum') }}
         restore-keys: |
           codegraph-schema15-${{ runner.os }}-
@@ -106,12 +106,12 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        if [ -f .code-review-graph/graph.db ]; then
+        if [ -f .codegraph/graph.db ]; then
           # Cache hit: re-index only changed files; fall back to a full build
           # if the restored database is unusable.
           codegraph update . || {
             echo "::warning::codegraph update failed; rebuilding the graph from scratch"
-            rm -rf .code-review-graph
+            rm -rf .codegraph
             codegraph build .
           }
         else

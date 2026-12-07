@@ -197,7 +197,7 @@ mod tests {
 
     fn fixture(sql: &str) -> Fixture {
         let dir = tempfile::tempdir().unwrap();
-        let db_dir = dir.path().join(".code-review-graph");
+        let db_dir = dir.path().join(codegraph_graph::sqlite_store::DATA_DIR);
         std::fs::create_dir_all(&db_dir).unwrap();
         let src = concat!(
             env!("CARGO_MANIFEST_DIR"),

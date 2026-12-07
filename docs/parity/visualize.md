@@ -25,7 +25,7 @@ TMPDIR=<scratch> python3 scripts/parity/visualize/compare_visualize.py --repo . 
 python3 scripts/parity/visualize/compare_visualize.py --repo <copia-do-crg> --seed-symbol export_graph_data
 ```
 
-O script copia o `graph.db` para dois diretórios (o Rust lê `<repo>/.code-review-graph/graph.db`
+O script copia o `graph.db` para dois diretórios (o Rust lê `<repo>/.codegraph/graph.db`
 de um repo falso; o CRG lê `--data-dir/graph.db` com `--repo` apontando para o checkout real,
 porque ele recusa um banco cujos caminhos absolutos são de outra raiz), roda os dois `visualize`,
 extrai a linha `var graphData = …;` dos dois `graph.html` e compara os valores JSON canonizados

@@ -22,7 +22,7 @@ def run(tool, params):
     return json.loads(out)["result"]
 
 
-db = sqlite3.connect(f"{rust_dir}/.code-review-graph/graph.db")
+db = sqlite3.connect(f"{rust_dir}/.codegraph/graph.db")
 qn_by_loc = {}
 for qn, fp, ls, kind in db.execute("SELECT qualified_name, file_path, line_start, kind FROM nodes"):
     qn_by_loc.setdefault((fp, ls, kind), qn)

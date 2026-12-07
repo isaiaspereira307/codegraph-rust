@@ -33,15 +33,15 @@ CI: codegraph pr-report writes a markdown risk report (exit 0 ok, 1 analysis fai
 MCP tools (32): find_nodes_by_name, search_nodes, query_graph, list_graph_stats, find_large_functions, traverse_graph, get_transitive_dependencies, get_reverse_dependencies, trace_call_chain, detect_circular_dependencies, calculate_coupling_metrics, get_impact_radius, detect_changes, get_review_context, get_minimal_context, list_flows, get_flow, get_affected_flows, list_communities, get_community, get_architecture_overview, get_hub_nodes, get_bridge_nodes, get_knowledge_gaps, get_surprising_connections, get_suggested_questions, find_complexity_hotspots, list_repos, cross_repo_search, generate_wiki, get_wiki_page, get_docs_section. build_or_update_graph exists only over MCP (it runs codegraph update in a child process).
 query_graph patterns: callers_of, callees_of, imports_of, importers_of, tests_for, inheritors_of. Target by node_id or name.
 get_knowledge_gaps reports isolated nodes, untested hotspots, thin communities and import_cycles.
-generate_wiki writes one page per community plus index.md under .code-review-graph/wiki/; get_wiki_page(community_name=...) reads one back (max_chars default 20000, cap 80000).
+generate_wiki writes one page per community plus index.md under .codegraph/wiki/; get_wiki_page(community_name=...) reads one back (max_chars default 20000, cap 80000).
 CLI: codegraph {init, doctor, register, unregister, repos, uninstall, tool, hooks, start, db-check, build, update, graph-status, detect-changes, pr-report, visualize, wiki, impact, query, search, stop, status, index, estimate, config, daemon}. Run codegraph <command> --help for flags.
 Exit codes: 0 ok; 1 error (as doctor with a failed check, or a tool error); 3 pr-report risk gate hit. tool run exits 1 and prints {"error": {...}} on failure.
 Result bounds: lists are capped and defaults are small. Pass the tool's cap parameter to widen it: limit (find_nodes_by_name, search_nodes, find_large_functions, list_flows, cross_repo_search); max_nodes (traverse_graph, get_impact_radius, get_review_context); max_members (list_communities, get_community); max_flows (get_affected_flows); max_steps (get_flow); top_n (get_hub_nodes, get_bridge_nodes, get_surprising_connections); max_per_category (get_knowledge_gaps); max_chars (get_wiki_page). Truncation is reported in the summary and the total fields.
-Visualization and exports: codegraph visualize . [--serve] writes graph.html under .code-review-graph/; --format json|graphml|cypher|obsidian exports instead.
+Visualization and exports: codegraph visualize . [--serve] writes graph.html under .codegraph/; --format json|graphml|cypher|obsidian exports instead.
 </section>
 
 <section name="legal">
-Dual licensed MIT OR Apache-2.0 (LICENSE-MIT, LICENSE-APACHE). Indexing and review run locally; no telemetry, no LLM, no embedding provider and no network access. Database: .code-review-graph/graph.db (SQLite, code-review-graph v15 schema, readable by code-review-graph itself). The visualization bundles D3 (ISC) and the HTML template (MIT); notices in crates/codegraph-mcp-server/assets/visualize/.
+Dual licensed MIT OR Apache-2.0 (LICENSE-MIT, LICENSE-APACHE). Indexing and review run locally; no telemetry, no LLM, no embedding provider and no network access. Database: .codegraph/graph.db (SQLite, code-review-graph v15 schema). Registry of repositories: $CODEGRAPH_HOME/registry.json, else ~/.codegraph/registry.json. The visualization bundles D3 (ISC) and the HTML template (MIT); notices in crates/codegraph-mcp-server/assets/visualize/.
 </section>
 
 <section name="watch">
@@ -60,7 +60,7 @@ Full matrix: docs/SUPPORTED_LANGUAGES.md.
 </section>
 
 <section name="troubleshooting">
-Locked database: SQLite runs in WAL mode (many readers, one writer). Writers hold an exclusive flock on .code-review-graph/write.lock, shared with code-review-graph, so codegraph start keeps serving while codegraph index runs.
+Locked database: SQLite runs in WAL mode (many readers, one writer). Writers hold an exclusive flock on .codegraph/write.lock, so codegraph start keeps serving while codegraph index runs.
 Health check: codegraph doctor . (read-only; exit 1 on any failed check) covers the binary, graph database, hooks, skills and MCP entries. codegraph db-check opens the store and prints counts; codegraph graph-status shows counts, languages and the last build.
 Stale graph: codegraph update re-indexes changed files; codegraph build . does a full rebuild when nodes are missing.
 Missing nodes: check the languages section and your ignore patterns. Language extraction runs in tiers: --index-tier fast (default), balanced, full.

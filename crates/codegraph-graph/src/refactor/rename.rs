@@ -3455,7 +3455,7 @@ fn rename_edits(conn: &Connection, node: &TargetNode, new_name: &str) -> Option<
 /// no `column` only when its file could not be read; applying it then takes
 /// the first whole-word match.
 ///
-/// The preview is persisted to `.code-review-graph/refactors.db` with every
+/// The preview is persisted to `.codegraph/refactors.db` with every
 /// edit so a later `apply_refactor` (or a new process) can consume it.
 pub fn rename_preview(
     conn: &Connection,

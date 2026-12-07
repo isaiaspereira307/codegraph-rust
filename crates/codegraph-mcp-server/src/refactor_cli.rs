@@ -29,7 +29,7 @@ pub struct RefactorArgs {
     /// Repository root (default: current directory)
     #[arg(long)]
     pub repo: Option<PathBuf>,
-    /// Graph data directory (default: <repo>/.code-review-graph)
+    /// Graph data directory (default: <repo>/.codegraph)
     #[arg(long)]
     pub data_dir: Option<PathBuf>,
     /// Preview id to apply, from `codegraph refactor rename` (apply mode)
@@ -77,7 +77,7 @@ fn run_inner(args: &RefactorArgs) -> Result<serde_json::Value, String> {
     let repo = std::path::absolute(&repo).map_err(|e| e.to_string())?;
     let data_dir = match &args.data_dir {
         Some(dir) => std::path::absolute(dir).map_err(|e| e.to_string())?,
-        None => repo.join(".code-review-graph"),
+        None => repo.join(codegraph_graph::sqlite_store::DATA_DIR),
     };
     let db = data_dir.join("graph.db");
     if !db.is_file() {

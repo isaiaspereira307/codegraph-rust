@@ -1,4 +1,4 @@
-// ABOUTME: Pending rename previews stored in <root>/.code-review-graph/refactors.db.
+// ABOUTME: Pending rename previews stored in <root>/.codegraph/refactors.db.
 // ABOUTME: Separate from graph.db so previews never take the indexer's write lock.
 
 use rusqlite::{Connection, OptionalExtension, Result, params};
@@ -21,7 +21,8 @@ pub struct PendingRefactor {
 pub const TTL_SECONDS: i64 = 600;
 
 pub fn pending_db_path(root: &Path) -> PathBuf {
-    root.join(".code-review-graph").join("refactors.db")
+    root.join(crate::sqlite_store::DATA_DIR)
+        .join("refactors.db")
 }
 
 /// Opens (creating as needed) the preview database. WAL keeps readers and writers apart; no

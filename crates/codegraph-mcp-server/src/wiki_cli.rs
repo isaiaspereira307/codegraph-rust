@@ -18,7 +18,7 @@ pub struct WikiArgs {
     #[arg(long)]
     pub force: bool,
     /// Graph data directory: reads <dir>/graph.db and writes <dir>/wiki
-    /// (default: <repo>/.code-review-graph)
+    /// (default: <repo>/.codegraph)
     #[arg(long)]
     pub data_dir: Option<PathBuf>,
 }
@@ -48,7 +48,7 @@ fn run_inner(args: &WikiArgs) -> Result<(), String> {
             std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
             dir
         }
-        None => repo.join(".code-review-graph"),
+        None => repo.join(codegraph_graph::sqlite_store::DATA_DIR),
     };
     let db = data_dir.join("graph.db");
     if !db.is_file() {

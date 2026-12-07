@@ -1,6 +1,6 @@
 # Contributing to CodeGraph
 
-Thanks for helping improve CodeGraph. This repo is a Rust workspace with multiple crates under `crates/`, and a single SQLite database per project at `.code-review-graph/graph.db`.
+Thanks for helping improve CodeGraph. This repo is a Rust workspace with multiple crates under `crates/`, and a single SQLite database per project at `.codegraph/graph.db`.
 
 ## Quick start
 

@@ -65,7 +65,7 @@ fn marker() -> ProjectMetadataRecord {
 }
 
 fn conn(root: &Path) -> Connection {
-    Connection::open(root.join(".code-review-graph/graph.db")).unwrap()
+    Connection::open(root.join(".codegraph/graph.db")).unwrap()
 }
 
 fn count(conn: &Connection, sql: &str) -> i64 {
@@ -216,7 +216,7 @@ fn second_writer_lock_is_refused() {
         .expect("first lock");
     assert!(WriteLock::acquire(dir.path(), false).unwrap().is_none());
 
-    let lock_file = dir.path().join(".code-review-graph/write.lock");
+    let lock_file = dir.path().join(".codegraph/write.lock");
     let pid = std::fs::read_to_string(&lock_file).unwrap();
     assert_eq!(pid, format!("{}\n", std::process::id()));
     let external = std::process::Command::new("flock")
