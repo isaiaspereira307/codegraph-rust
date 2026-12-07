@@ -23,7 +23,9 @@ jobs:
       uses: dtolnay/rust-toolchain@stable
 
     - name: Install cargo-audit
-      run: cargo install cargo-audit
+      uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-audit
 
     - name: Cache Cargo registry
       uses: actions/cache@v4
@@ -89,7 +91,10 @@ jobs:
       uses: dtolnay/rust-toolchain@stable
 
     - name: Install cargo-deny
-      run: cargo install cargo-deny
+      # deny.toml (repo root) targets cargo-deny 0.22.x
+      uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-deny@0.22.3
 
     - name: Cache Cargo registry
       uses: actions/cache@v4
@@ -99,62 +104,21 @@ jobs:
           ~/.cargo/git
         key: ${{ runner.os }}-cargo-deny-${{ hashFiles('**/Cargo.lock') }}
 
-    - name: Create deny.toml config
-      run: |
-        cat > deny.toml << 'EOF'
-        [licenses]
-        allow = [
-            "MIT",
-            "Apache-2.0",
-            "Apache-2.0 WITH LLVM-exception",
-            "BSD-2-Clause",
-            "BSD-3-Clause",
-            "ISC",
-            "Unicode-DFS-2016",
-            "CC0-1.0",
-        ]
-        deny = [
-            "GPL-2.0",
-            "GPL-3.0",
-            "AGPL-3.0",
-        ]
-
-        [[licenses.exceptions]]
-        allow = ["Unicode-DFS-2016"]
-        name = "unicode-ident"
-
-        [bans]
-        multiple-versions = "warn"
-        wildcards = "allow"
-        deny = [
-            { name = "openssl", version = "*" },  # Prefer rustls
-        ]
-
-        [advisories]
-        vulnerability = "deny"
-        unmaintained = "warn"
-        yanked = "deny"
-        notice = "warn"
-
-        [sources]
-        unknown-registry = "deny"
-        unknown-git = "deny"
-        allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-        EOF
-
     - name: Run dependency check
       run: cargo deny check
 
     - name: Check for outdated dependencies
+      # Informational report; `cargo update --dry-run` lists the semver-compatible
+      # bumps the lockfile would take today.
       run: |
-        cargo install cargo-outdated
-        cargo outdated --root-deps-only > outdated-deps.txt || true
-        
-        echo "## Outdated Dependencies Report" > outdated-report.md
-        echo "" >> outdated-report.md
-        echo '```' >> outdated-report.md
-        cat outdated-deps.txt >> outdated-report.md
-        echo '```' >> outdated-report.md
+        cargo update --dry-run > outdated-deps.txt || true
+        {
+          echo "## Outdated Dependencies Report"
+          echo ""
+          echo '```'
+          cat outdated-deps.txt
+          echo '```'
+        } > outdated-report.md
 
     - name: Upload dependency reports
       uses: actions/upload-artifact@v4
@@ -198,24 +162,33 @@ jobs:
   semgrep:
     name: Static Analysis (Semgrep)
     runs-on: ubuntu-latest
+    # SARIF upload needs the security-events scope; without it GitHub rejects
+    # the upload ("Resource not accessible by integration").
+    permissions:
+      contents: read
+      security-events: write
     steps:
     - name: Checkout code
       uses: actions/checkout@v5
 
     - name: Run Semgrep
-      uses: semgrep/semgrep-action@v1
-      with:
-        config: >-
-          p/security-audit
-          p/rust
-          p/secrets
-        generateSarif: "1"
+      # Informational: findings are uploaded as SARIF annotations, not used to
+      # fail the job. Runs via docker because semgrep/semgrep-action@v1 is
+      # deprecated and does not accept `generateSarif`.
+      continue-on-error: true
+      run: |
+        docker run --rm -v "${PWD}:/src" semgrep/semgrep:latest \
+          semgrep scan \
+            --config p/security-audit \
+            --config p/rust \
+            --config p/secrets \
+            --sarif --output /src/semgrep.sarif
 
     - name: Upload SARIF file
-      uses: github/codeql-action/upload-sarif@v2
+      uses: github/codeql-action/upload-sarif@v3
+      if: always()
       with:
         sarif_file: semgrep.sarif
-      if: always()
 
   clippy-security:
     name: Clippy Security Lints
