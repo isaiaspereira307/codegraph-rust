@@ -2127,12 +2127,10 @@ fn estimate_available_memory_gb() -> usize {
         if let Ok(output) = std::process::Command::new("sysctl")
             .args(["-n", "hw.memsize"])
             .output()
+            && let Ok(memsize_str) = String::from_utf8(output.stdout)
+            && let Ok(memsize) = memsize_str.trim().parse::<u64>()
         {
-            if let Ok(memsize_str) = String::from_utf8(output.stdout) {
-                if let Ok(memsize) = memsize_str.trim().parse::<u64>() {
-                    return (memsize / 1024 / 1024 / 1024) as usize;
-                }
-            }
+            return (memsize / 1024 / 1024 / 1024) as usize;
         }
     }
 
