@@ -11,7 +11,8 @@ async fn graph(indexer: &ProjectIndexer) -> Result<Value> {
     let rows = |sql: &str| {
         indexer.graph_store().with_conn_blocking(|conn| {
             let mut stmt = conn.prepare(sql)?;
-            let names: Vec<String> = stmt.column_names().iter().map(|n| n.to_string()).collect();
+            // rusqlite 0.41: column_names() returns an iterator, not a slice.
+            let names: Vec<String> = stmt.column_names().map(|n| n.to_string()).collect();
             let rows = stmt.query_map([], |row| {
                 let mut object = serde_json::Map::new();
                 for (i, name) in names.iter().enumerate() {

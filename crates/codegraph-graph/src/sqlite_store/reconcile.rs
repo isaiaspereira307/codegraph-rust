@@ -131,10 +131,12 @@ impl SqliteGraphStore {
                  (SELECT count(DISTINCT file_path) FROM nodes)",
                 [],
                 |r| {
+                    // rusqlite 0.41 dropped the `FromSql` impl for `u64`; count(*)
+                    // fits i64, so read i64 and widen.
                     Ok(GraphCounts {
-                        nodes: r.get(0)?,
-                        edges: r.get(1)?,
-                        files: r.get(2)?,
+                        nodes: r.get::<_, i64>(0)? as u64,
+                        edges: r.get::<_, i64>(1)? as u64,
+                        files: r.get::<_, i64>(2)? as u64,
                     })
                 },
             )?)

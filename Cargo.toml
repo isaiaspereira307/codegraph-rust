@@ -185,7 +185,7 @@ approx = "0.5.1"
 criterion = { version = "0.8.2", features = ["html_reports", "async_tokio"] }
 
 # Graph store
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
 petgraph = "0.8"
 
 # LRU cache utility
