@@ -1,0 +1,18 @@
+# release-plz configuration: version-bump PRs only.
+# See .github/workflows/release-plz.yml; tags/releases are cut manually
+# (CONTRIBUTING.md, release.yml). The workspace version lives in
+# [workspace.package] of the root Cargo.toml; crates inherit it with
+# `version.workspace = true`, which release-plz updates in place.
+[workspace]
+# The packages are not published to crates.io: current versions come from the
+# manual `v*` git tags instead of the registry.
+git_only = true
+# Manual tags use the bare `v<version>` form (release.yml depends on it); the
+# default for multi-package workspaces would be `<package>-v<version>`.
+git_tag_name = "v{{ version }}"
+publish = false
+git_tag_enable = false
+git_release_enable = false
+# The CHANGELOG is curated by hand (it predates conventional-commit parsing);
+# the release PR only bumps versions and Cargo.lock.
+changelog_update = false

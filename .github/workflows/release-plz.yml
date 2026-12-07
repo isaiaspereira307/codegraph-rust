@@ -1,0 +1,34 @@
+name: Release PR
+
+# release-please cannot handle this workspace: the version lives in
+# `[workspace.package]` of a virtual manifest, and release-please's rust
+# release type requires `[package] version` at the target path
+# (googleapis/release-please#2478, closed as upstream limitation).
+# release-plz reads the Cargo manifests directly, so inherited versions work.
+#
+# Per CONTRIBUTING.md: only a manually cut `v*` tag creates a release; this
+# workflow only opens version-bump PRs. No tags, no GitHub releases, no
+# crates.io publishes.
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Open release PR
+        uses: MarcoIeni/release-plz-action@v1
+        with:
+          command: release-pr
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
