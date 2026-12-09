@@ -90,7 +90,10 @@ fn legacy_index_is_named_but_not_read() {
     assert_eq!(graph_db["status"], "fail");
     assert_eq!(code, 1);
     let detail = graph_db["detail"].as_str().unwrap();
-    assert!(detail.contains(".code-review-graph") && detail.contains(".codegraph/"), "{detail}");
+    assert!(
+        detail.contains(".code-review-graph") && detail.contains(".codegraph/"),
+        "{detail}"
+    );
 }
 
 #[test]

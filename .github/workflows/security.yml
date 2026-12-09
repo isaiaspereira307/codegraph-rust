@@ -36,7 +36,9 @@ jobs:
         key: ${{ runner.os }}-cargo-audit-${{ hashFiles('**/Cargo.lock') }}
 
     - name: Run cargo audit
-      run: cargo audit --json > audit-results.json
+      # Non-fatal so the summary/artifact steps still run; the dedicated
+      # "Fail on vulnerabilities" step below decides the job result.
+      run: cargo audit --json > audit-results.json || true
 
     - name: Parse audit results
       run: |
