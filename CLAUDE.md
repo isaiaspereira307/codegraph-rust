@@ -21,6 +21,19 @@ If a request conflicts with one of these, stop and point out the conflict before
 
 `.claude/settings.json` backs these up: it denies force-push, reading `.env`/`.env.local`/`.env.*.local` and editing `schema_v15.sql`, and asks before pushing to `main` or editing the contract files. It is a safety net against mistakes, not a barrier: shell commands can still bypass it, and the rules above still apply.
 
+## Reviewer agents
+
+Two read-only reviewers live in `.claude/agents/`. Neither edits, commits or fixes what it finds.
+
+| Agent | Checks | Use |
+|---|---|---|
+| `cg-architect` | crate placement, layering (no upward edges, checked with `cargo metadata`), feature sets, determinism/provenance, over-engineering | before implementing a new module/crate/tool, and after the diff |
+| `cg-qa` | Definition of Done gate, each expected behavior has a test, mutation proof in a throwaway worktree | last, before opening a PR |
+
+1. **Whoever wrote the code does not approve it.** Run the reviewers as subagents, not in the implementing context.
+2. **Blind review:** give them the original request and the diff range (default `main...HEAD`), never the implementer's report or reasoning.
+3. **Iterate until clean:** each reviewer opens with `VEREDITO: APROVADO|REPROVADO` and tags every finding `bloqueante`/`maior`/`menor`. Fix and re-review until there are no `bloqueante` or `maior` findings; `menor` ones go in the final report.
+
 ## Definition of Done
 
 Only say "done" when every applicable item is true. If one fails or was skipped, say which; do not round up to "done".

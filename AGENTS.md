@@ -10,6 +10,8 @@ This repository has **one** instruction source for agents: [`CLAUDE.md`](./CLAUD
 
 Per-area rules live in `.claude/rules/` (`schema.md`, `indexing.md`, `graph-tools.md`, `languages.md`, `tests.md`). Agents that do not load them automatically should read the ones matching the paths they touch: each file lists its `paths` in the front matter.
 
+Read-only reviewer agents (`cg-architect`, `cg-qa`) live in `.claude/agents/`; CLAUDE.md "Reviewer agents" says when to use them.
+
 Do not add project guidance here: two descriptions of the project drift apart, and the one nobody updates starts lying. Process changes go in `CLAUDE.md`. The block below is managed by `codegraph init`; leave it in place.
 
 <!-- codegraph:begin -->
