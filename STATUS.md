@@ -2,7 +2,7 @@
 
 `PLANO.md` conta a história; **este arquivo é a lista única e viva do que resta**. Critério:
 todo item tem forma de verificação, evidência e decisão (corrigir, aceitar ou fazer depois).
-Atualizado em 2026-12-02.
+Atualizado em 2026-12-15.
 
 Legenda: ✅ feito e verificado · 🔄 em execução · ⏳ pendente de execução · 🤝 divergência
 aceita/documentada · ❌ bloqueado.
@@ -41,7 +41,7 @@ cargo test --workspace
 | `set_data_dir`/`--data-dir` no `register` | registro aponta para diretório de dados escolhido | plano Fase 5 multi-repo | ⏳ |
 | Wiki multi-repo + tempo em release | wiki por `serve --multi-repo`; medir em `--release` | `docs/parity/wiki.md` (203 páginas idênticas, só debug: 5,7 s vs 0,93 s) | ⏳ |
 | Visualização | `--format svg`; leitura dirigida da vizinhança | `docs/parity/visualize.md`: payload ~110 MiB vs 46 MiB do CRG | ⏳ |
-| Demais plataformas de instalação | cursor, windsurf, zed, continue, opencode (vai na Fase 6.4), gemini-cli, qwen, kiro, copilot; skills para Codex; instalação global | Fase 5 só cobre Claude Code/Codex por projeto | ⏳ sob demanda |
+| Demais plataformas de instalação | cursor, windsurf, zed, continue, gemini-cli, qwen, kiro, copilot; skills para Codex; instalação global | Fase 5 cobre Claude Code/Codex por projeto; OpenCode entrou na 6.4 (✅) | ⏳ sob demanda |
 
 ## Paridade e qualidade
 
@@ -71,7 +71,7 @@ Plano: `docs/superpowers/plans/2026-12-13-fase6-ideias-do-graphify.md`.
 | 6.1 Confiança nas arestas | tier gravado pela forma de resolução (`EXTRACTED`/`INFERRED`/`AMBIGUOUS`) no `INSERT` e no `UPDATE`; `confidence_tier` e `path_confidence` nas ferramentas de travessia; `min_confidence` opcional; `check_p1.py` verde | `write.rs` grava `'EXTRACTED'` fixo; `spring.rs` já marca `INFERRED` e ele se perde | ⏳ primeiro da fase |
 | 6.3 `pr-conflicts` | pares de refs por nível (`node`, `impact`, `flow`, `community`), determinístico, offline; `--gh` opcional só na CLI; ferramenta `get_pr_conflicts` | não existe; `detect_changes` já mapeia linhas → nós | ⏳ segundo |
 | 6.2 Justificativas e ADRs | comentários `WHY:`/`NOTE:`... e ADRs como nós, com redação de segredos; `get_rationale`; desligado por padrão; análises excluem os kinds novos; `check_p1.py` verde ligado e desligado | não existe | ⏳ terceiro; decidir o schema antes (`PLANO.md`, Decisões em aberto, item 5) |
-| 6.4 README + instalação fácil | README reescrito (o que é, por que, instalar em 2 passos, primeiro uso, como funciona); `init --agent claude\|codex\|opencode\|all`; OpenCode com MCP em `opencode.json`, bloco no `AGENTS.md`, `doctor`/`uninstall`; todo comando do README conferido | README atual começa no "Install" e gira em torno do CRG; `project_init.rs` só tem `Claude`/`Codex` | ⏳ quarto, fecha a fase |
+| 6.4 README + instalação fácil | README reescrito (o que é, por que, instalar em 2 passos, primeiro uso, como funciona); `init --agent claude\|codex\|opencode\|all`; OpenCode com MCP em `opencode.json`, bloco no `AGENTS.md`, `doctor`/`uninstall`; todo comando do README conferido | branch `feat/opencode-init-readme`: `init --agent` (lista por vírgula; `--hooks` vira alias, `both` = `claude,codex`); `opencode_config.rs` grava `mcp.servers.codegraph` (`type: "local"`, `command` em array; schema conferido em opencode.ai/docs/mcp-servers e `opencode.ai/config.json`, igual ao que o próprio `opencode mcp add` escreve) editando `opencode.json(c)` como texto (comentários/vírgulas finais preservados); `doctor` mostra o OpenCode em `mcp`; `uninstall` tira só a entrada e mantém o bloco do `AGENTS.md` enquanto Codex ou OpenCode o usam. Testes: 7 unitários em `opencode_config`, 4 em `project_init_integration`, 3 em `uninstall_integration`, 1 em `doctor_integration`; `cargo test --workspace` 930 ok; clippy `-D warnings` limpo; prova de mutação (sem a entrada do OpenCode no `init`, sem o ramo do OpenCode no `doctor`, sem a proteção do bloco compartilhado no `uninstall`) derruba 7 dos testes novos. E2E: OpenCode v2.5.1 `opencode mcp list` → `✓ codegraph connected`; Claude Code `claude mcp get codegraph` → stdio, `codegraph start stdio`; `uninstall` devolve o `opencode.jsonc` byte a byte. Todos os comandos do README rodados no binário. Codex não estava instalado: a sintaxe veio da doc oficial | ✅ |
 
 ## Higiene documental e harness
 
