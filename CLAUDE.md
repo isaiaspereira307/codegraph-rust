@@ -98,9 +98,10 @@ There are no `#[ignore]` tests; DB-dependent tests are gated by env vars and sil
 
 ```bash
 codegraph db-check                      # opens the store (creating the v15 schema if new) and prints counts
-codegraph init /path/to/project         # choose project hooks, merge agent instructions, then index recursively
-codegraph init . --hooks none --no-index # instruction setup only; no providers or database
-codegraph init . --hooks both --mcp      # also register the MCP server (.mcp.json, .codex/config.toml)
+codegraph init /path/to/project         # choose agents, merge agent instructions, then index recursively
+codegraph init . --agent none --no-index # instruction setup only; no providers or database
+codegraph init . --agent opencode        # OpenCode: mcp.servers.codegraph in opencode.json(c) + AGENTS.md block
+codegraph init . --agent all --mcp       # also register MCP for Claude/Codex (.mcp.json, .codex/config.toml); --hooks is a legacy alias
 codegraph doctor .                       # read-only health check (exit 1 on any fail)
 codegraph register . --alias x          # add a repo to the multi-repo registry; also `unregister <path|alias>` and `repos`
 codegraph uninstall .                    # remove hooks, instruction blocks, skills, MCP entries (--purge-index also deletes the graph)
@@ -114,7 +115,7 @@ Storage is one SQLite file per repository at `<project>/.codegraph/graph.db` (`S
 
 Config resolution (`crates/codegraph-core/src/config_manager.rs`): `./.codegraph.toml`, then `~/.codegraph/config.toml`, overridden by `.env` (cwd, then `~/.codegraph.env`) and `CODEGRAPH_*` env vars. See `.env.example` and `config/example.toml`. The loader ignores unknown TOML keys silently; `[performance]` and `[logging]` are parsed but have little effect. `ConfigManager::agent_context_window()` (`CODEGRAPH_CONTEXT_WINDOW`, then `[llm] context_window`) sizes graph tool results.
 
-Project init runs before application configuration or the async runtime. `project_init.rs` offers Claude/Codex/both/none, reuses existing CodeGraph hooks, validates both guide files and selected settings, then merges owned instruction blocks. `agent_hooks.rs` preserves unrelated project settings and reuses Codex inline TOML hooks without rewriting TOML. `--no-index` stops after setup; otherwise init loads the selected project's `.env` and configuration and uses the normal index command. Explicit `--config` paths stay relative to the invoking directory. This is separate from global `codegraph config init`; no user-level hooks are created. Test with `cargo test -p codegraph-mcp-server --lib` and `cargo test -p codegraph-mcp-server --test project_init_integration --test tool_cli_integration`.
+Project init runs before application configuration or the async runtime. `project_init.rs` takes `--agent claude|codex|opencode|all|none` (comma list; `--hooks` maps onto it), reuses existing CodeGraph hooks or OpenCode entry, validates both guide files and selected settings, then merges owned instruction blocks. `agent_hooks.rs` preserves unrelated project settings and reuses Codex inline TOML hooks without rewriting TOML. `opencode_config.rs` edits `opencode.json(c)` as text (JSONC comments and key order survive); OpenCode has no hooks, so its MCP entry is always written, and `uninstall` keeps the shared `AGENTS.md` block while Codex or OpenCode still uses it. `--no-index` stops after setup; otherwise init loads the selected project's `.env` and configuration and uses the normal index command. Explicit `--config` paths stay relative to the invoking directory. This is separate from global `codegraph config init`; no user-level hooks are created. Test with `cargo test -p codegraph-mcp-server --lib` and `cargo test -p codegraph-mcp-server --test project_init_integration --test tool_cli_integration`.
 
 ### Distribution
 

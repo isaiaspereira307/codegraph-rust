@@ -1,61 +1,251 @@
 # CodeGraph
 
-CodeGraph indexes a repository into a local SQLite knowledge graph and gives AI coding agents
-deterministic answers about it: who calls this, what depends on it, what a change puts at risk.
-One Rust binary; no model provider and no database server to run.
+CodeGraph turns a repository into a local knowledge graph of its code (files, functions, classes,
+calls, imports, tests) and lets AI coding agents ask it structural questions: who calls this,
+what depends on it, what does this diff put at risk, which tests cover it. The answers are
+deterministic and come from one SQLite file in your project.
 
-It uses the same graph schema as [code-review-graph](https://github.com/tirth8205/code-review-graph)
-(v15), but keeps its own index in `.codegraph/graph.db`, so the two tools never write to each
-other's files.
+It is a single Rust binary, `codegraph`. No model provider, no API key, no database server, no
+network access. It works with **Claude Code**, **Codex** and **OpenCode**, through the
+command line or as an MCP server.
+
+CodeGraph is a Rust port of [code-review-graph](https://github.com/tirth8205/code-review-graph):
+it uses the same graph schema (v15) but keeps its own index in `.codegraph/graph.db`, so the two
+tools never touch each other's files.
 
 ## Why
 
-Agents burn tokens reading whole files to answer structural questions. A graph answers them
-exactly and cheaply. Measured on this repository for a 3-commit change: reading the touched files
-costs ~376 KB, `get_review_context` ~47 KB and `get_minimal_context` ~4 KB.
+Agents spend most of their tokens reading whole files to answer questions about structure. A
+graph answers those exactly and cheaply. Measured on this repository for a 3-commit change:
+reading the touched files costs about 376 KB of context, `get_review_context` about 47 KB and
+`get_minimal_context` about 4 KB.
 
-## Install
+## Install in two steps
 
-Prebuilt binaries and the Homebrew tap only exist once the first release is published
-(no `v*` tag has been cut yet). Until then, build from source.
+### 1. Install the binary
 
-**Installer script** (Linux and macOS; verifies the release checksum; after the first release):
+**From source** (works today; needs a [Rust toolchain](https://rustup.rs), 1.95 or newer):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/isaiaspereira307/codegraph-rust/main/install.sh | sh
+git clone https://github.com/isaiaspereira307/codegraph-rust
+cd codegraph-rust
+./install-codegraph.sh      # runs: cargo install --path crates/codegraph-mcp-server --bin codegraph --all-features --force
+codegraph --version
 ```
 
-It installs to `~/.local/bin`. Environment variables: `CODEGRAPH_VERSION` (for example `1.2.3`,
-default latest), `CODEGRAPH_INSTALL_DIR`, `CODEGRAPH_RELEASE_BASE_URL`. `bash install.sh --help`
-lists them.
+The binary lands in `~/.cargo/bin` (put it on your `PATH`). It does not link OpenSSL.
 
-**Homebrew** (after the first release; the formula lives in the tap
-`isaiaspereira307/homebrew-codegraph`, which must exist and be populated by the release workflow):
+**Prebuilt binaries and Homebrew** are wired up but **not available yet**: they need the first
+GitHub release, and no `v*` tag has been published. Once it is, these will work (Linux and macOS,
+x86_64 and aarch64; Windows is not supported yet):
 
 ```bash
+# checksum-verified installer, to ~/.local/bin
+curl -fsSL https://raw.githubusercontent.com/isaiaspereira307/codegraph-rust/main/install.sh | sh
+# or Homebrew
 brew install isaiaspereira307/codegraph/codegraph
 ```
 
-**GitHub Releases** (after the first release): download `codegraph-<version>-<target>.tar.gz`
-(Linux and macOS, x86_64 and aarch64) from the
-[releases page](https://github.com/isaiaspereira307/codegraph-rust/releases), and check it against
-the matching `.sha256` file or `SHA256SUMS`. Linux binaries are built on Ubuntu 22.04, glibc >= 2.35.
-Windows is not supported yet.
+`install.sh` reads `CODEGRAPH_VERSION`, `CODEGRAPH_INSTALL_DIR` and `CODEGRAPH_RELEASE_BASE_URL`
+(`bash install.sh --help`). Release archives come with `.sha256` files and `SHA256SUMS`; Linux
+builds need glibc 2.35 or newer.
 
-**From source** (works today; needs a Rust toolchain, the binary does not link OpenSSL):
+### 2. Set up your project
+
+From the root of the project you want to index:
 
 ```bash
-git clone https://github.com/isaiaspereira307/codegraph-rust && cd codegraph-rust
-./install-codegraph.sh
-# or: cargo install --path crates/codegraph-mcp-server --bin codegraph --all-features --force
+codegraph init . --agent claude      # or: codex | opencode | all, or a list: --agent claude,opencode
 ```
+
+`init` writes the project-local setup for the agents you chose (next section), adds a short
+CodeGraph block to `AGENTS.md` and `CLAUDE.md`, then builds the graph. Agent setup stays in the
+project: nothing is written to `~/.claude`, `~/.codex` or `~/.config/opencode`. Without `--agent`, it asks
+interactively. Run `codegraph doctor .` afterwards to check everything.
+
+| Flag | Effect |
+|---|---|
+| `--agent claude,codex,opencode,all,none` | Which agents to set up; comma-separated or repeated. `none` only writes the instruction blocks. |
+| `--mcp` | Also register the MCP server for Claude Code and Codex (OpenCode always gets it). |
+| `--no-index` | Set up only; skip building the graph (`codegraph build .` later). |
+| `--index-tier fast\|balanced\|full` | How much analysis the first build does (see [Languages and tiers](#languages-and-indexing-tiers)). |
+| `--hooks claude\|codex\|both\|none` | Older spelling of `--agent`, kept working: `both` means `claude,codex`. Cannot be combined with `--agent`. |
+
+`init` is repeatable: running it again updates the managed blocks and leaves the rest of each
+file alone. `codegraph uninstall .` removes exactly what it added (`--agent` limits it to some
+agents, `--dry-run` lists the changes, `--purge-index` also deletes the graph).
+
+## Agent setup
+
+All three agents can use CodeGraph two ways: by running `codegraph tool run ...` in their shell
+(the instruction block tells them how), or through the MCP server `codegraph start stdio`, which
+exposes the same tools natively.
+
+### Claude Code
+
+`codegraph init . --agent claude` writes:
+
+- `.claude/settings.json`: `SessionStart`/`SubagentStart` hooks that run `codegraph hooks emit`
+  to remind the agent the graph exists (other settings in the file are kept);
+- `CLAUDE.md`: the CodeGraph instruction block, between `<!-- codegraph:begin -->` and
+  `<!-- codegraph:end -->`;
+- `.claude/skills/review-changes`, `review-delta`, `review-pr`: review skills that use the graph;
+- with `--mcp`, `.mcp.json`: a `codegraph` server entry.
+
+Manual equivalent of the MCP part, from the project root:
+
+```bash
+claude mcp add --scope project codegraph -- codegraph start stdio
+```
+
+or add it to `.mcp.json` yourself:
+
+```json
+{ "mcpServers": { "codegraph": { "command": "codegraph", "args": ["start", "stdio"] } } }
+```
+
+**Check it works:** `claude mcp list` shows `codegraph`; a server from `.mcp.json` stays
+"Pending approval" until you start `claude` in the project and approve it. In a session, `/mcp`
+lists its tools. Then ask something structural, for example "who calls `parse_config`?", and
+the agent should answer from `find_nodes_by_name` / `get_reverse_dependencies`.
+
+### Codex
+
+`codegraph init . --agent codex` writes:
+
+- `.codex/hooks.json`: the same session hooks (reused if `.codex/config.toml` already has them
+  inline);
+- `AGENTS.md`: the CodeGraph instruction block (shared with OpenCode);
+- with `--mcp`, `.codex/config.toml`: a `[mcp_servers.codegraph]` table between
+  `# >>> codegraph mcp >>>` markers, so your comments in that file survive.
+
+Codex only reads a project's `.codex/config.toml` when the project is trusted. Manual equivalent
+of the MCP part:
+
+```bash
+codex mcp add codegraph -- codegraph start stdio      # writes ~/.codex/config.toml (all projects)
+```
+
+or, in `~/.codex/config.toml` or a trusted project's `.codex/config.toml`:
+
+```toml
+[mcp_servers.codegraph]
+command = "codegraph"
+args = ["start", "stdio"]
+```
+
+**Check it works:** `codex mcp list` shows `codegraph`; inside the `codex` TUI, `/mcp` lists the
+active servers. Ask a structural question as above.
+
+### OpenCode
+
+OpenCode has no hook CodeGraph can use, so `codegraph init . --agent opencode` wires it through
+MCP (no `--mcp` needed) and instructions:
+
+- `opencode.json`: a `codegraph` server under `mcp.servers`. If the project already has
+  `opencode.json` or `opencode.jsonc`, the entry is added to that file in place: comments,
+  trailing commas, key order and your other servers are kept. An existing `codegraph` server
+  (yours) is never changed;
+- `AGENTS.md`: the CodeGraph instruction block (shared with Codex; OpenCode reads `AGENTS.md`).
+
+The entry follows OpenCode's current config schema (`mcp.servers.<name>`, a local server with
+`command` as an array):
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "codegraph": { "type": "local", "command": ["codegraph", "start", "stdio"] }
+    }
+  }
+}
+```
+
+Manual equivalent, from the project root (writes the project config):
+
+```bash
+opencode mcp add codegraph -- codegraph start stdio
+```
+
+**Check it works:** `opencode mcp list` should show `codegraph  connected`. OpenCode names MCP
+tools `<server>_<tool>`, so the agent sees `codegraph_find_nodes_by_name` and so on.
+
+## First use
+
+```bash
+codegraph doctor .                   # binary, graph, hooks, skills, MCP/OpenCode entries; exit 1 on a failure
+codegraph graph-status               # node/edge counts, languages, last build
+codegraph search "parse config"      # full-text search over node names
+codegraph tool run find_nodes_by_name --params '{"name": "parse_config"}'
+codegraph detect-changes             # graph nodes touched by your uncommitted git diff
+codegraph pr-report --base origin/main   # risk-scored markdown review of a branch
+```
+
+Keeping the graph fresh:
+
+```bash
+codegraph update .                   # re-index changed files only
+codegraph build .                    # full rebuild
+codegraph hooks git install          # opt-in post-commit hook that runs `codegraph update`
+codegraph start stdio --watch        # MCP server that also re-indexes on file changes
+```
+
+## How it works
+
+1. **Parse.** `codegraph build` walks the project, parses each supported file with tree-sitter
+   and extracts nodes (files, modules, classes, functions, tests) and edges (calls, imports,
+   inheritance, containment, test coverage).
+2. **Store.** Everything goes into `.codegraph/graph.db`, a SQLite database in
+   code-review-graph's v15 schema. `codegraph update` re-parses only files that changed.
+3. **Analyse.** After each build, a post-process traces execution flows from entry points and
+   groups the code into communities (Leiden), which power architecture, flow and review tools.
+4. **Serve.** The same graph tools run from the CLI (`codegraph tool run`) or over MCP
+   (`codegraph start stdio`). They read an in-memory snapshot of the database that reloads
+   when the file changes, and their results are deterministic: same graph, same answer.
+
+## Tools
+
+`codegraph tool list` is the authoritative list; each tool runs as
+`codegraph tool run <name> --params '<json>'` or over MCP.
+
+| Area | Tools |
+|---|---|
+| Lookup | `find_nodes_by_name`, `search_nodes`, `query_graph`, `list_graph_stats` |
+| Traversal | `get_transitive_dependencies`, `get_reverse_dependencies`, `traverse_graph`, `trace_call_chain`, `detect_circular_dependencies`, `calculate_coupling_metrics` |
+| Review | `get_impact_radius`, `detect_changes`, `get_review_context`, `get_minimal_context` (with `risk_score`, `risk_signals`, `review_priorities`, optional churn) |
+| Flows | `list_flows`, `get_flow`, `get_affected_flows` |
+| Communities | `list_communities`, `get_community`, `get_architecture_overview` |
+| Insights | `get_hub_nodes`, `get_bridge_nodes`, `get_knowledge_gaps`, `get_surprising_connections`, `get_suggested_questions`, `find_complexity_hotspots`, `find_large_functions` |
+| Multi-repo | `list_repos`, `cross_repo_search` |
+| Docs | `generate_wiki`, `get_wiki_page`, `get_docs_section` |
+| Refactoring | `refactor` (dead code, suggestions, rename preview), `apply_refactor` |
+
+`build_or_update_graph` is also exposed over MCP. CLI shortcuts: `impact --files <path>`
+(transitive dependents), `query`, `search`, `detect-changes`, `refactor`, `wiki`. For several
+repositories: `codegraph register <path> --alias <name>`, `codegraph unregister <path|alias>`,
+`codegraph repos`.
+
+## Visualizing the graph
+
+`codegraph visualize` writes an interactive page (a port of code-review-graph's `visualize`) to
+`.codegraph/graph.html`. It is a CLI command only; there is no MCP tool.
+
+```bash
+codegraph visualize . --serve           # serves http://localhost:8765/graph.html
+codegraph visualize . --seed-changed    # only the neighbourhood of files changed against HEAD~1
+codegraph visualize . --format graphml  # also json, cypher, obsidian
+codegraph visualize . -o /tmp/graph.html
+```
+
+Other seeds: `--seed-symbol X` (repeatable), `--seed-file <glob>`, `--seed-flow <name|id>`,
+`--path-from A --path-to B`, sized by `--depth`, `--render-depth` and `--max-nodes`. The page
+works offline (it ships `d3.v7.min.js` next to itself). Parity notes:
+[docs/parity/visualize.md](docs/parity/visualize.md).
 
 ## GitHub Action
 
-The repository ships a composite Action that posts a sticky, risk-scored review comment on pull
-requests. `@main` only selects the Action's own code: it still downloads a released binary with
-`install.sh`, so the Action cannot run before the first release is published. Once a release
-exists, `@main` (or a tag, once one exists) works.
+A composite Action posts a sticky, risk-scored review comment on pull requests. It downloads a
+released binary with `install.sh`, so it **cannot run until the first release is published**.
 
 ```yaml
 name: PR Review
@@ -77,144 +267,48 @@ jobs:
 ```
 
 Inputs, fork-PR behaviour and limits: [docs/GITHUB_ACTION.md](docs/GITHUB_ACTION.md). The same
-report is available locally with `codegraph pr-report --base origin/main`.
+report runs locally with `codegraph pr-report --base origin/main`.
 
-## Quick start
+## Storage
 
-From the project you want to index:
+One SQLite file per repository, `.codegraph/graph.db`, in WAL mode: many readers, one writer.
+Writers lock `.codegraph/write.lock`, so a running MCP server keeps answering during a rebuild.
+The multi-repo registry is `$CODEGRAPH_HOME/registry.json`, else `~/.codegraph/registry.json`.
 
-```bash
-codegraph init .                # pick Claude Code, Codex, both or none; adds hooks + instructions; builds the graph
-codegraph doctor .              # checks binary, graph, hooks, skills and MCP entries
-codegraph tool run find_nodes_by_name --params '{"name": "parse_config"}'
-```
-
-`init` only touches the project: `.claude/settings.json` and/or `.codex/hooks.json`,
-`CLAUDE.md` / `AGENTS.md` (a marked block), and the Claude Code review skills in
-`.claude/skills/`. Nothing is written to `~/.claude` or `~/.codex`. Useful flags:
-`--hooks claude|codex|both|none`, `--no-index` (setup only), `--mcp` (see below).
-
-Everyday commands:
-
-```bash
-codegraph build .               # full rebuild
-codegraph update .              # only changed files
-codegraph detect-changes        # graph nodes touched by the git diff
-codegraph impact --files src/lib.rs   # transitive dependents (or --node-ids a,b)
-codegraph search "token refresh"
-codegraph graph-status
-codegraph register <path> [--alias name]   # add a repo to the multi-repo registry
-codegraph unregister <path|alias>
-codegraph repos                 # list registered repos
-codegraph uninstall .           # remove what init installed (keeps the graph; --purge-index deletes it)
-```
-
-An opt-in git post-commit hook keeps the graph fresh: `codegraph hooks git install`.
-
-## Visualizing the graph
-
-`codegraph visualize` is a port of code-review-graph's `visualize`: the same pages, data and
-exports, written to `.codegraph/` (or to `--data-dir`, which also holds the `graph.db` it
-reads). It is a CLI command only, as in
-code-review-graph; there is no MCP tool.
-
-```bash
-codegraph visualize . --serve           # graph.html (auto: full graph, or aggregated by community/file when large) at http://localhost:8765/graph.html
-codegraph visualize . --seed-changed    # only the neighbourhood of files changed against HEAD~1 (--seed-changed-base <ref>)
-codegraph visualize . --format graphml  # graph.graphml; also json, cypher, obsidian
-codegraph visualize . -o /tmp/uno.html  # write the page (and d3.v7.min.js) elsewhere; --serve serves it from there
-```
-
-Other seeds: `--seed-symbol X` (repeatable), `--seed-file <glob>`, `--seed-flow <name|id>`,
-`--path-from A --path-to B`, sized by `--depth`, `--render-depth` and `--max-nodes`. The page loads
-`d3.v7.min.js` from next to itself, so it works offline both opened as a file and with `--serve`;
-if that copy is missing it falls back to d3 7.9.0 on jsDelivr, pinned by SRI hash. Parity with code-review-graph is
-measured in `docs/parity/visualize.md`.
-
-## Tools
-
-`codegraph tool list` is the authoritative list; each runs as `codegraph tool run <name> --params '<json>'`
-or over MCP.
-
-| Area | Tools |
-|---|---|
-| Lookup | `find_nodes_by_name`, `search_nodes`, `query_graph`, `list_graph_stats` |
-| Traversal | `get_transitive_dependencies`, `get_reverse_dependencies`, `traverse_graph`, `trace_call_chain`, `detect_circular_dependencies`, `calculate_coupling_metrics` |
-| Review | `get_impact_radius`, `detect_changes`, `get_review_context`, `get_minimal_context` (with `risk_score`, `risk_signals`, `review_priorities`, optional churn) |
-| Flows | `list_flows`, `get_flow`, `get_affected_flows` |
-| Communities | `list_communities`, `get_community`, `get_architecture_overview` |
-| Insights | `get_hub_nodes`, `get_bridge_nodes`, `get_knowledge_gaps`, `get_surprising_connections`, `get_suggested_questions`, `find_complexity_hotspots`, `find_large_functions` |
-| Multi-repo | `list_repos`, `cross_repo_search` |
-| Docs | `generate_wiki`, `get_wiki_page`, `get_docs_section` |
-
-`build_or_update_graph` is also exposed over MCP.
-
-## MCP (optional)
-
-Claude Code and Codex use the tools through the CLI by default (the `init` instructions tell them
-how). To also register the MCP server in a project:
-
-```bash
-codegraph init . --hooks both --mcp --no-index
-```
-
-This adds a `codegraph` entry to `.mcp.json` (Claude Code) and a marked
-`[mcp_servers.codegraph]` block to `.codex/config.toml` (Codex reads project config only for
-trusted projects). Manual equivalent:
-
-```json
-{ "mcpServers": { "codegraph": { "command": "codegraph", "args": ["start", "stdio"] } } }
-```
-
-```toml
-[mcp_servers.codegraph]
-command = "codegraph"
-args = ["start", "stdio"]
-```
-
-`codegraph start stdio --watch` also re-indexes on file changes.
-
-## Storage and the other tool
-
-The graph is one SQLite file per repository, `.codegraph/graph.db`, in WAL mode: many readers,
-one writer. Writers take `.codegraph/write.lock`, so a running server keeps serving during a
-rebuild. The multi-repo registry is `$CODEGRAPH_HOME/registry.json`, else
-`~/.codegraph/registry.json`.
-
-Releases up to 1.0.0 kept the index in `.code-review-graph/`, code-review-graph's own directory. That
-directory is no longer read: run `codegraph build .` once to rebuild into `.codegraph/`
-(`codegraph doctor` points this out), then delete the old directory if code-review-graph does
-not use it. Details and kind mappings:
+Releases up to 1.0.0 kept the index in `.code-review-graph/`; that directory is no longer read.
+Run `codegraph build .` once (`codegraph doctor` points it out). Details and kind mappings:
 [docs/architecture/storage-sqlite.md](docs/architecture/storage-sqlite.md).
 
 ## Languages and indexing tiers
 
 Tree-sitter extraction for Rust, TypeScript/JavaScript, Python, Go, Java, C/C++, Swift, C#, Ruby
 and PHP; see [docs/SUPPORTED_LANGUAGES.md](docs/SUPPORTED_LANGUAGES.md). Graph parity with
-code-review-graph is measured per language (Python, TypeScript, Go, Rust and Java first) in
-[docs/parity/](docs/parity/).
+code-review-graph is measured per language in [docs/parity/](docs/parity/).
 
-`codegraph index --index-tier fast|balanced|full` controls extra analysis: `fast` (default) is
-core AST edges; `balanced` and `full` add build context and language-server enrichment and need
-the language servers installed. Details: [docs/architecture/indexing-analyzers.md](docs/architecture/indexing-analyzers.md).
+`--index-tier fast|balanced|full` (on `init` and `index`) controls extra analysis: `fast`
+(default) is core AST edges; `balanced` and `full` add build context and language-server
+enrichment and need those language servers installed. Details:
+[docs/architecture/indexing-analyzers.md](docs/architecture/indexing-analyzers.md).
 
 ## Configuration
 
-`./.codegraph.toml`, then `~/.codegraph/config.toml`, overridden by `.env` and `CODEGRAPH_*`
-environment variables (see `.env.example` and `config/example.toml`). Most users need none.
-`CODEGRAPH_POSTPROCESS=full|minimal|none` controls flow and community analysis after a build.
+Most users need none. Settings come from `./.codegraph.toml`, then `~/.codegraph/config.toml`,
+overridden by `.env` and `CODEGRAPH_*` environment variables (see `.env.example` and
+`config/example.toml`). `CODEGRAPH_POSTPROCESS=full|minimal|none` controls flow and community
+analysis after a build.
 
 ## Development
 
 ```bash
 cargo check --workspace
 cargo test --workspace      # bare `cargo test` only covers codegraph-core
+cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo fmt --all
 ```
 
-See [CLAUDE.md](CLAUDE.md) for the architecture and [CONTRIBUTING.md](CONTRIBUTING.md) for what
-to change where (including how to cut a release). Some guides under `docs/` still describe the
-previous product and are pending a rewrite; [docs/README.md](docs/README.md) says which.
+[CLAUDE.md](CLAUDE.md) describes the architecture; [CONTRIBUTING.md](CONTRIBUTING.md) says what to
+change where, including how to cut a release. Some guides under `docs/` still describe the
+previous product; [docs/README.md](docs/README.md) says which.
 
 ## License
 
