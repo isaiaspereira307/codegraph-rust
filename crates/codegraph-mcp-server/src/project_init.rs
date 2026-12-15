@@ -2,7 +2,7 @@
 // ABOUTME: Setup is provider-independent, preserves unrelated content, and is repeatable.
 
 use crate::agent_hooks::{self, Harness};
-use crate::{mcp_config, skills, uninstall};
+use crate::{mcp_config, opencode_config, skills, uninstall};
 use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
 use std::{
@@ -15,6 +15,7 @@ pub const PROJECT_INSTRUCTIONS: &str = include_str!("prompts/project_instruction
 const BEGIN: &str = "<!-- codegraph:begin -->";
 const END: &str = "<!-- codegraph:end -->";
 
+/// Legacy `--hooks` values, kept as an alias of `--agent` (`both` = claude + codex).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum HookSelection {
     Claude,
@@ -23,21 +24,101 @@ pub enum HookSelection {
     None,
 }
 
-impl HookSelection {
+/// One `--agent` value; several may be given (`--agent claude,opencode`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Agent {
+    Claude,
+    Codex,
+    Opencode,
+    All,
+    None,
+}
+
+/// The agents a project is set up for: Claude Code and Codex get hooks, OpenCode gets its MCP
+/// entry, and all of them share the `AGENTS.md`/`CLAUDE.md` instruction blocks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AgentSelection {
+    pub claude: bool,
+    pub codex: bool,
+    pub opencode: bool,
+}
+
+impl AgentSelection {
+    pub const ALL: Self = Self {
+        claude: true,
+        codex: true,
+        opencode: true,
+    };
+
+    pub fn from_agents(agents: &[Agent]) -> Self {
+        agents
+            .iter()
+            .fold(Self::default(), |selection, agent| match agent {
+                Agent::Claude => Self {
+                    claude: true,
+                    ..selection
+                },
+                Agent::Codex => Self {
+                    codex: true,
+                    ..selection
+                },
+                Agent::Opencode => Self {
+                    opencode: true,
+                    ..selection
+                },
+                Agent::All => Self::ALL,
+                Agent::None => selection,
+            })
+    }
+
+    pub fn is_empty(self) -> bool {
+        self == Self::default()
+    }
+
     pub(crate) fn includes_claude(self) -> bool {
-        matches!(self, Self::Claude | Self::Both)
+        self.claude
     }
 
     pub(crate) fn includes_codex(self) -> bool {
-        matches!(self, Self::Codex | Self::Both)
+        self.codex
+    }
+
+    pub(crate) fn includes_opencode(self) -> bool {
+        self.opencode
     }
 
     fn harness(self) -> Option<Harness> {
-        match self {
-            Self::Claude => Some(Harness::Claude),
-            Self::Codex => Some(Harness::Codex),
-            Self::Both => Some(Harness::Both),
-            Self::None => None,
+        match (self.claude, self.codex) {
+            (true, true) => Some(Harness::Both),
+            (true, false) => Some(Harness::Claude),
+            (false, true) => Some(Harness::Codex),
+            (false, false) => None,
+        }
+    }
+
+    fn names(self) -> String {
+        let names: Vec<_> = [
+            (self.claude, "claude"),
+            (self.codex, "codex"),
+            (self.opencode, "opencode"),
+        ]
+        .into_iter()
+        .filter_map(|(on, name)| on.then_some(name))
+        .collect();
+        if names.is_empty() {
+            "none".into()
+        } else {
+            names.join(", ")
+        }
+    }
+}
+
+impl From<HookSelection> for AgentSelection {
+    fn from(hooks: HookSelection) -> Self {
+        Self {
+            claude: matches!(hooks, HookSelection::Claude | HookSelection::Both),
+            codex: matches!(hooks, HookSelection::Codex | HookSelection::Both),
+            opencode: false,
         }
     }
 }
@@ -49,9 +130,9 @@ struct GuidanceChange {
 }
 
 /// Finish all project-local setup before the caller loads providers or starts indexing.
-pub fn prepare(project: &Path, requested: Option<HookSelection>, mcp: bool) -> Result<PathBuf> {
+pub fn prepare(project: &Path, requested: Option<AgentSelection>, mcp: bool) -> Result<PathBuf> {
     let project = agent_hooks::project_directory(project)?;
-    eprintln!("Step 1: Project-local Claude/Codex hooks");
+    eprintln!("Step 1: Project-local agent setup (Claude Code/Codex hooks, OpenCode MCP entry)");
     let selection = if let Some(selection) = requested {
         selection
     } else if [Harness::Claude, Harness::Codex]
@@ -60,20 +141,24 @@ pub fn prepare(project: &Path, requested: Option<HookSelection>, mcp: bool) -> R
             agent_hooks::install(&project, harness, true)
                 .is_ok_and(|changes| changes.iter().all(|change| !change.changed))
         })
+        || opencode_config::configured(&project).is_ok_and(|path| path.is_some())
     {
-        eprintln!("Existing CodeGraph hooks found; use --hooks to add another harness.");
-        HookSelection::None
+        eprintln!("Existing CodeGraph setup found; use --agent to add another agent.");
+        AgentSelection::default()
     } else {
         if !io::stdin().is_terminal() {
             bail!(
-                "Select project hooks with --hooks claude|codex|both|none, or run init in an interactive terminal. No files were changed."
+                "Select agents with --agent claude|codex|opencode|all|none, or run init in an interactive terminal. No files were changed."
             );
         }
         prompt_selection(&mut io::stdin().lock(), &mut io::stderr().lock())?
     };
+    eprintln!("Agents: {}", selection.names());
 
-    if mcp && selection == HookSelection::None {
-        bail!("--mcp needs a harness: pass --hooks claude|codex|both. No files were changed.");
+    if mcp && selection.is_empty() {
+        bail!(
+            "--mcp needs an agent: pass --agent claude|codex|opencode|all (or --hooks claude|codex|both). No files were changed."
+        );
     }
     // Validate every selected setting and both instruction files before any writes.
     let hooks = selection
@@ -87,11 +172,15 @@ pub fn prepare(project: &Path, requested: Option<HookSelection>, mcp: bool) -> R
     } else {
         Vec::new()
     };
-    let mcp_edits = if mcp {
+    let mut mcp_edits = if mcp {
         mcp_config::plan_install(&project, selection)?
     } else {
         Vec::new()
     };
+    // OpenCode has no CodeGraph hooks, so its MCP entry is always written.
+    if selection.includes_opencode() {
+        mcp_edits.extend(opencode_config::plan_install(&project)?);
+    }
     agent_hooks::apply_changes(&hooks)?;
     for change in &hooks {
         eprintln!(
@@ -139,22 +228,43 @@ pub fn prepare(project: &Path, requested: Option<HookSelection>, mcp: bool) -> R
     Ok(project)
 }
 
-fn prompt_selection(input: &mut impl BufRead, output: &mut impl Write) -> Result<HookSelection> {
-    writeln!(output, "Install guidance hooks in this project only:")?;
-    writeln!(output, "  1) Claude Code   2) Codex   3) Both   4) None")?;
+fn prompt_selection(input: &mut impl BufRead, output: &mut impl Write) -> Result<AgentSelection> {
+    writeln!(
+        output,
+        "Set up CodeGraph for these agents, in this project only:"
+    )?;
+    writeln!(
+        output,
+        "  1) Claude Code   2) Codex   3) OpenCode   4) All   5) None"
+    )?;
     loop {
-        write!(output, "Choice [4]: ")?;
+        write!(output, "Choice (several allowed, e.g. 1,3) [5]: ")?;
         output.flush()?;
         let mut choice = String::new();
         if input.read_line(&mut choice)? == 0 {
-            bail!("Hook selection cancelled; pass --hooks claude|codex|both|none.");
+            bail!("Agent selection cancelled; pass --agent claude|codex|opencode|all|none.");
         }
-        match choice.trim().to_ascii_lowercase().as_str() {
-            "1" | "claude" => return Ok(HookSelection::Claude),
-            "2" | "codex" => return Ok(HookSelection::Codex),
-            "3" | "both" => return Ok(HookSelection::Both),
-            "" | "4" | "none" => return Ok(HookSelection::None),
-            _ => writeln!(output, "Enter 1, 2, 3, 4, claude, codex, both or none.")?,
+        let agents: Option<Vec<Agent>> = choice
+            .split([',', ' '])
+            .map(|token| token.trim().to_ascii_lowercase())
+            .filter(|token| !token.is_empty())
+            .map(|token| match token.as_str() {
+                "1" | "claude" => Some(vec![Agent::Claude]),
+                "2" | "codex" => Some(vec![Agent::Codex]),
+                "3" | "opencode" => Some(vec![Agent::Opencode]),
+                "4" | "all" => Some(vec![Agent::All]),
+                "both" => Some(vec![Agent::Claude, Agent::Codex]),
+                "5" | "none" => Some(vec![Agent::None]),
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>()
+            .map(|groups| groups.concat());
+        match agents {
+            Some(agents) => return Ok(AgentSelection::from_agents(&agents)),
+            None => writeln!(
+                output,
+                "Enter numbers 1-5 or names (claude, codex, opencode, all, none), comma-separated."
+            )?,
         }
     }
 }
@@ -324,23 +434,54 @@ mod tests {
 
     #[test]
     fn prompt_offers_all_choices_and_retries_invalid_input() {
+        let only = |claude, codex, opencode| AgentSelection {
+            claude,
+            codex,
+            opencode,
+        };
         for (input, expected) in [
-            ("1\n", HookSelection::Claude),
-            ("2\n", HookSelection::Codex),
-            ("3\n", HookSelection::Both),
-            ("4\n", HookSelection::None),
-            ("\n", HookSelection::None),
-            ("wrong\nboth\n", HookSelection::Both),
+            ("1\n", only(true, false, false)),
+            ("2\n", only(false, true, false)),
+            ("3\n", only(false, false, true)),
+            ("4\n", AgentSelection::ALL),
+            ("5\n", AgentSelection::default()),
+            ("\n", AgentSelection::default()),
+            ("1,3\n", only(true, false, true)),
+            ("wrong\nboth\n", only(true, true, false)),
+            ("opencode codex\n", only(false, true, true)),
         ] {
             let mut output = Vec::new();
             let actual = prompt_selection(&mut io::Cursor::new(input), &mut output).unwrap();
-            assert_eq!(actual, expected);
+            assert_eq!(actual, expected, "{input:?}");
             let output = String::from_utf8(output).unwrap();
-            for label in ["Claude Code", "Codex", "Both", "None"] {
+            for label in ["Claude Code", "Codex", "OpenCode", "All", "None"] {
                 assert!(output.contains(label));
             }
         }
         assert!(prompt_selection(&mut io::Cursor::new(""), &mut Vec::new()).is_err());
+    }
+
+    #[test]
+    fn agent_values_and_the_legacy_hooks_alias_map_to_the_same_selection() {
+        assert_eq!(
+            AgentSelection::from_agents(&[Agent::All]),
+            AgentSelection::ALL
+        );
+        assert!(AgentSelection::from_agents(&[Agent::None]).is_empty());
+        assert_eq!(
+            AgentSelection::from(HookSelection::Both),
+            AgentSelection::from_agents(&[Agent::Claude, Agent::Codex])
+        );
+        assert_eq!(
+            AgentSelection::from(HookSelection::None),
+            AgentSelection::default()
+        );
+        assert!(matches!(AgentSelection::ALL.harness(), Some(Harness::Both)));
+        assert!(
+            AgentSelection::from_agents(&[Agent::Opencode])
+                .harness()
+                .is_none()
+        );
     }
 
     #[test]
@@ -398,7 +539,7 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         fs::write(project.path().join("AGENTS.md"), "Team instructions\n").unwrap();
         fs::write(project.path().join("CLAUDE.md"), BEGIN).unwrap();
-        assert!(prepare(project.path(), Some(HookSelection::Both), false).is_err());
+        assert!(prepare(project.path(), Some(HookSelection::Both.into()), false).is_err());
         assert!(!project.path().join(".claude").exists());
         assert!(!project.path().join(".codex").exists());
         assert_eq!(
@@ -415,7 +556,7 @@ mod tests {
         let target = outside.path().join("CLAUDE.md");
         fs::write(&target, "Outside instructions\n").unwrap();
         std::os::unix::fs::symlink(&target, project.path().join("CLAUDE.md")).unwrap();
-        assert!(prepare(project.path(), Some(HookSelection::Both), false).is_err());
+        assert!(prepare(project.path(), Some(HookSelection::Both.into()), false).is_err());
         assert_eq!(
             fs::read_to_string(target).unwrap(),
             "Outside instructions\n"

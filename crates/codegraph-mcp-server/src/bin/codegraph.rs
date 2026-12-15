@@ -52,19 +52,28 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    #[command(about = "Choose project hooks, add agent instructions, then index the project")]
+    #[command(about = "Set up coding agents for a project, add agent instructions, then index it")]
     Init {
         #[arg(default_value = ".", help = "Project directory")]
         path: PathBuf,
         #[arg(
             long,
             value_enum,
-            help = "Project-local hooks; prompts interactively when absent"
+            value_delimiter = ',',
+            conflicts_with = "hooks",
+            help = "Agents to set up (comma-separated or repeated); prompts interactively when absent. \
+                    claude/codex: hooks; opencode: MCP entry in opencode.json; all share AGENTS.md/CLAUDE.md"
+        )]
+        agent: Vec<project_init::Agent>,
+        #[arg(
+            long,
+            value_enum,
+            help = "Legacy alias of --agent: claude | codex | both (= claude,codex) | none"
         )]
         hooks: Option<project_init::HookSelection>,
         #[arg(
             long,
-            help = "Also register the MCP server (.mcp.json for Claude, .codex/config.toml for Codex)"
+            help = "Also register the MCP server for Claude Code (.mcp.json) and Codex (.codex/config.toml); OpenCode always gets it"
         )]
         mcp: bool,
         #[arg(
@@ -112,7 +121,15 @@ enum Commands {
         #[arg(
             long,
             value_enum,
-            help = "Harness to remove: claude | codex | both (default both)"
+            value_delimiter = ',',
+            conflicts_with = "hooks",
+            help = "Agents to remove: claude, codex, opencode, all (default all)"
+        )]
+        agent: Vec<project_init::Agent>,
+        #[arg(
+            long,
+            value_enum,
+            help = "Legacy alias of --agent: claude | codex | both (= claude,codex)"
         )]
         hooks: Option<project_init::HookSelection>,
         #[arg(long, help = "Also delete .codegraph/ (the graph database)")]
@@ -691,12 +708,14 @@ fn main() -> Result<()> {
     }
     if let Commands::Uninstall {
         ref path,
+        ref agent,
         hooks,
         purge_index,
         dry_run,
     } = cli.command
     {
-        let plan = codegraph_mcp_server::uninstall::run(path, hooks, purge_index, dry_run)?;
+        let agents = agent_selection(agent, hooks);
+        let plan = codegraph_mcp_server::uninstall::run(path, agents, purge_index, dry_run)?;
         if plan.is_empty() {
             println!("Nothing to remove.");
         }
@@ -759,6 +778,7 @@ fn main() -> Result<()> {
     }
     if let Commands::Init {
         ref path,
+        ref agent,
         hooks,
         mcp,
         no_index,
@@ -767,7 +787,7 @@ fn main() -> Result<()> {
     } = cli.command
     {
         let invoking_directory = std::env::current_dir()?;
-        let project = project_init::prepare(path, hooks, mcp)?;
+        let project = project_init::prepare(path, agent_selection(agent, hooks), mcp)?;
         if no_index {
             eprintln!("Project setup complete; indexing skipped (--no-index).");
             return Ok(());
@@ -810,6 +830,19 @@ fn main() -> Result<()> {
         .enable_all()
         .build()?
         .block_on(run_cli(cli))
+}
+
+/// `--agent` wins; the legacy `--hooks` maps onto it (clap rejects passing both). `None` lets
+/// `init` prompt and makes `uninstall` remove every agent.
+fn agent_selection(
+    agents: &[project_init::Agent],
+    hooks: Option<project_init::HookSelection>,
+) -> Option<project_init::AgentSelection> {
+    if !agents.is_empty() {
+        Some(project_init::AgentSelection::from_agents(agents))
+    } else {
+        hooks.map(Into::into)
+    }
 }
 
 /// Maps the graph shortcut commands to the equivalent `tool run` call, so they share

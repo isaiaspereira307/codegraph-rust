@@ -295,6 +295,72 @@ fn mcp_only_file_created_by_init_is_deleted_by_uninstall() {
 }
 
 #[test]
+fn opencode_init_is_fully_undone_and_a_users_config_is_restored_byte_for_byte() {
+    let empty = tempfile::tempdir().unwrap();
+    ok(&run(
+        &["init", "--agent", "opencode", "--no-index"],
+        empty.path(),
+    ));
+    assert!(empty.path().join("opencode.json").exists());
+    ok(&run(&["uninstall", "--agent", "opencode"], empty.path()));
+    assert!(!empty.path().join("opencode.json").exists());
+    assert!(!empty.path().join("AGENTS.md").exists());
+    // init writes both instruction files for every selection; CLAUDE.md is Claude Code's.
+    ok(&run(&["uninstall"], empty.path()));
+    let left: Vec<_> = fs::read_dir(empty.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert!(left.is_empty(), "left behind: {left:?}");
+
+    let project = project();
+    let mine = "{\n  // mine\n  \"model\": \"x/y\",\n  \"mcp\": { \"servers\": { \"other\": { \"type\": \"local\", \"command\": [\"o\"] } } },\n}\n";
+    fs::write(project.path().join("opencode.jsonc"), mine).unwrap();
+    ok(&run(
+        &["init", "--agent", "all", "--no-index"],
+        project.path(),
+    ));
+    assert!(read(project.path(), "opencode.jsonc").contains("\"codegraph\""));
+    ok(&run(&["uninstall"], project.path()));
+    assert_eq!(read(project.path(), "opencode.jsonc"), mine);
+    assert_eq!(read(project.path(), "AGENTS.md"), AGENTS);
+    assert_eq!(read(project.path(), "CLAUDE.md"), CLAUDE);
+}
+
+#[test]
+fn shared_agents_block_stays_while_codex_or_opencode_still_uses_it() {
+    let project = project();
+    ok(&run(
+        &["init", "--agent", "codex,opencode", "--no-index"],
+        project.path(),
+    ));
+    ok(&run(&["uninstall", "--agent", "codex"], project.path()));
+    assert!(!project.path().join(".codex").exists());
+    assert!(read(project.path(), "AGENTS.md").contains("codegraph:begin"));
+    assert!(project.path().join("opencode.json").exists());
+
+    ok(&run(&["uninstall", "--agent", "opencode"], project.path()));
+    assert_eq!(read(project.path(), "AGENTS.md"), AGENTS);
+    assert!(!project.path().join("opencode.json").exists());
+    // CLAUDE.md belongs to Claude Code, which was not removed.
+    assert!(read(project.path(), "CLAUDE.md").contains("codegraph:begin"));
+}
+
+#[test]
+fn a_users_own_opencode_codegraph_entry_is_kept() {
+    let project = project();
+    let own = r#"{"mcp":{"servers":{"codegraph":{"type":"local","command":["/opt/cg","start","stdio"]}}}}"#;
+    fs::write(project.path().join("opencode.json"), own).unwrap();
+    ok(&run(
+        &["init", "--agent", "opencode", "--no-index"],
+        project.path(),
+    ));
+    assert_eq!(read(project.path(), "opencode.json"), own);
+    ok(&run(&["uninstall"], project.path()));
+    assert_eq!(read(project.path(), "opencode.json"), own);
+}
+
+#[test]
 fn git_hook_with_a_missing_end_marker_is_left_untouched() {
     let project = project();
     assert!(

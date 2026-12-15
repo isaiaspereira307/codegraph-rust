@@ -1,9 +1,9 @@
 // ABOUTME: Removes what `codegraph init` installed in a project, recognising only CodeGraph's own entries.
 // ABOUTME: Plans every edit first (validating all files), then applies them; --dry-run stops after planning.
 
-use crate::agent_hooks;
-use crate::project_init::{self, HookSelection};
-use crate::{mcp_config, skills};
+use crate::agent_hooks::{self, Harness};
+use crate::project_init::{self, AgentSelection};
+use crate::{mcp_config, opencode_config, skills};
 use anyhow::{Context, Result};
 use serde_json::Value;
 use std::fs;
@@ -17,16 +17,22 @@ pub enum FileEdit {
 }
 
 /// Plans and (unless `dry_run`) applies the removal; returns the planned edits.
-/// `hooks = None` means both harnesses.
+/// `agents = None` means every agent (Claude Code, Codex and OpenCode).
 pub fn run(
     project: &Path,
-    hooks: Option<HookSelection>,
+    agents: Option<AgentSelection>,
     purge_index: bool,
     dry_run: bool,
 ) -> Result<Vec<(PathBuf, FileEdit)>> {
     let project = agent_hooks::project_directory(project)?;
-    let selection = hooks.unwrap_or(HookSelection::Both);
+    let selection = agents.unwrap_or(AgentSelection::ALL);
     let mut plan = Vec::new();
+    // AGENTS.md is shared by Codex and OpenCode: keep its block while the other one stays set up.
+    let agents_md_in_use = (!selection.includes_codex()
+        && agent_hooks::hooks_configured(&project, Harness::Codex).unwrap_or(false))
+        || (!selection.includes_opencode() && opencode_config::configured(&project)?.is_some());
+    let strip_agents_md =
+        (selection.includes_codex() || selection.includes_opencode()) && !agents_md_in_use;
 
     for (included, dir, file) in [
         (selection.includes_claude(), ".claude", "settings.json"),
@@ -38,7 +44,7 @@ pub fn run(
     }
     for (included, name) in [
         (selection.includes_claude(), "CLAUDE.md"),
-        (selection.includes_codex(), "AGENTS.md"),
+        (strip_agents_md, "AGENTS.md"),
     ] {
         if included {
             plan.extend(plan_guidance(&project, name)?);
@@ -48,6 +54,9 @@ pub fn run(
         plan.extend(skills::plan_uninstall(&project)?);
     }
     plan.extend(mcp_config::plan_uninstall(&project, selection)?);
+    if selection.includes_opencode() {
+        plan.extend(opencode_config::plan_uninstall(&project)?);
+    }
     plan.extend(agent_hooks::plan_git_hook_removal(&project)?);
     if purge_index {
         let index = project.join(codegraph_graph::sqlite_store::DATA_DIR);

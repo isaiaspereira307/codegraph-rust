@@ -119,7 +119,7 @@ fn existing_inline_codex_hooks_skip_prompt_and_adding_claude_preserves_them() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert!(String::from_utf8_lossy(&output.stderr).contains("Existing CodeGraph hooks found"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("Existing CodeGraph setup found"));
     assert!(!hooks_path.exists());
     assert!(!project.path().join(".claude").exists());
 
@@ -143,7 +143,9 @@ fn missing_choice_in_noninteractive_init_changes_nothing() {
     let project = tempfile::tempdir().unwrap();
     let output = run(&["init", "--no-index"], project.path());
     assert_eq!(output.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&output.stderr).contains("--hooks claude|codex|both|none"));
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("--agent claude|codex|opencode|all|none")
+    );
     assert_eq!(std::fs::read_dir(project.path()).unwrap().count(), 0);
 }
 
@@ -215,4 +217,148 @@ fn init_indexes_selected_project_using_its_env_after_guidance_is_written() {
     assert!(project.path().join(".codegraph/graph.db").exists());
     assert!(project.path().join("AGENTS.md").exists());
     assert!(!invoking.path().join("AGENTS.md").exists());
+}
+
+fn opencode_entry(project: &Path) -> Value {
+    let config: Value =
+        serde_json::from_slice(&std::fs::read(project.join("opencode.json")).unwrap()).unwrap();
+    config["mcp"]["servers"]["codegraph"].clone()
+}
+
+#[test]
+fn agent_opencode_writes_its_mcp_entry_and_the_shared_agents_block_only() {
+    let project = tempfile::tempdir().unwrap();
+    let output = run(
+        &["init", "--agent", "opencode", "--no-index"],
+        project.path(),
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        opencode_entry(project.path()),
+        serde_json::json!({"type": "local", "command": ["codegraph", "start", "stdio"]})
+    );
+    let agents = std::fs::read_to_string(project.path().join("AGENTS.md")).unwrap();
+    assert_eq!(agents.matches("<!-- codegraph:begin -->").count(), 1);
+    assert!(!project.path().join(".claude").exists());
+    assert!(!project.path().join(".codex").exists());
+    assert!(!project.path().join(".mcp.json").exists());
+
+    // Repeatable, and adding Codex later shares the same AGENTS.md block.
+    let before = std::fs::read(project.path().join("opencode.json")).unwrap();
+    let output = run(&["init", "--agent", "codex", "--no-index"], project.path());
+    assert!(output.status.success());
+    assert_eq!(
+        std::fs::read(project.path().join("opencode.json")).unwrap(),
+        before
+    );
+    assert_eq!(
+        std::fs::read_to_string(project.path().join("AGENTS.md")).unwrap(),
+        agents
+    );
+    assert!(project.path().join(".codex/hooks.json").exists());
+
+    // An existing OpenCode entry counts as existing setup, so a bare init does not prompt.
+    let output = run(&["init", "--no-index"], project.path());
+    assert!(output.status.success());
+}
+
+#[test]
+fn agent_all_and_comma_lists_cover_every_client() {
+    for (arguments, claude, codex, opencode) in [
+        (vec!["--agent", "all"], true, true, true),
+        (vec!["--agent", "claude,opencode"], true, false, true),
+        (
+            vec!["--agent", "claude", "--agent", "codex"],
+            true,
+            true,
+            false,
+        ),
+        (vec!["--hooks", "both"], true, true, false),
+        (vec!["--agent", "none"], false, false, false),
+    ] {
+        let project = tempfile::tempdir().unwrap();
+        let mut full = vec!["init"];
+        full.extend(&arguments);
+        full.push("--no-index");
+        let output = run(&full, project.path());
+        assert!(
+            output.status.success(),
+            "{arguments:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(
+            project.path().join(".claude/settings.json").exists(),
+            claude,
+            "{arguments:?}"
+        );
+        assert_eq!(
+            project.path().join(".codex/hooks.json").exists(),
+            codex,
+            "{arguments:?}"
+        );
+        assert_eq!(
+            project.path().join("opencode.json").exists(),
+            opencode,
+            "{arguments:?}"
+        );
+        assert!(project.path().join("AGENTS.md").exists());
+        assert!(project.path().join("CLAUDE.md").exists());
+    }
+}
+
+#[test]
+fn agent_and_legacy_hooks_flags_cannot_be_combined() {
+    let project = tempfile::tempdir().unwrap();
+    let output = run(
+        &[
+            "init",
+            "--agent",
+            "opencode",
+            "--hooks",
+            "both",
+            "--no-index",
+        ],
+        project.path(),
+    );
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("cannot be used with"));
+    assert_eq!(std::fs::read_dir(project.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn existing_opencode_jsonc_is_merged_in_place_keeping_comments() {
+    let project = tempfile::tempdir().unwrap();
+    let original = "{\n  // pinned model\n  \"model\": \"x/y\",\n  \"mcp\": {\n    \"servers\": {\n      \"other\": { \"type\": \"local\", \"command\": [\"o\"] },\n    },\n  },\n}\n";
+    let path = project.path().join("opencode.jsonc");
+    std::fs::write(&path, original).unwrap();
+    let output = run(
+        &["init", "--agent", "opencode", "--no-index"],
+        project.path(),
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(!project.path().join("opencode.json").exists());
+    let merged = std::fs::read_to_string(&path).unwrap();
+    assert!(merged.contains("// pinned model"));
+    assert!(merged.contains("\"other\": { \"type\": \"local\", \"command\": [\"o\"] },"));
+    assert!(merged.contains(
+        r#""codegraph": { "type": "local", "command": ["codegraph", "start", "stdio"] }"#
+    ));
+
+    // An invalid config stops init before any file is written.
+    let broken = tempfile::tempdir().unwrap();
+    std::fs::write(broken.path().join("opencode.json"), "{ nope").unwrap();
+    let output = run(
+        &["init", "--agent", "opencode", "--no-index"],
+        broken.path(),
+    );
+    assert!(!output.status.success());
+    assert!(!broken.path().join("AGENTS.md").exists());
 }

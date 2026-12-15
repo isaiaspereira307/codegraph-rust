@@ -2,7 +2,7 @@
 // ABOUTME: Never overwrites a user's own `codegraph` entry; the Codex block is text between markers so comments survive.
 
 use crate::agent_hooks;
-use crate::project_init::HookSelection;
+use crate::project_init::AgentSelection;
 use crate::uninstall::FileEdit;
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
@@ -142,7 +142,7 @@ fn read(path: &Path) -> Result<Option<String>> {
 
 type Rewrite = fn(&str) -> Result<String>;
 
-fn targets(project: &Path, selection: HookSelection, install: bool) -> Vec<(PathBuf, Rewrite)> {
+fn targets(project: &Path, selection: AgentSelection, install: bool) -> Vec<(PathBuf, Rewrite)> {
     let mut out: Vec<(PathBuf, Rewrite)> = Vec::new();
     if selection.includes_claude() {
         let f: Rewrite = if install {
@@ -165,7 +165,7 @@ fn targets(project: &Path, selection: HookSelection, install: bool) -> Vec<(Path
 
 fn plan(
     project: &Path,
-    selection: HookSelection,
+    selection: AgentSelection,
     install: bool,
 ) -> Result<Vec<(PathBuf, FileEdit)>> {
     agent_hooks::reject_symlink(&project.join(".codex"))?;
@@ -199,14 +199,14 @@ fn plan(
 
 pub(crate) fn plan_install(
     project: &Path,
-    selection: HookSelection,
+    selection: AgentSelection,
 ) -> Result<Vec<(PathBuf, FileEdit)>> {
     plan(project, selection, true)
 }
 
 pub(crate) fn plan_uninstall(
     project: &Path,
-    selection: HookSelection,
+    selection: AgentSelection,
 ) -> Result<Vec<(PathBuf, FileEdit)>> {
     plan(project, selection, false)
 }

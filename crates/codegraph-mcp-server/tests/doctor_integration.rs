@@ -171,3 +171,37 @@ fn hooks_skills_and_mcp_follow_init() {
     assert_eq!(status(&list, "hooks"), "fail");
     assert_eq!(code, 1);
 }
+
+#[test]
+fn opencode_wiring_is_reported_with_its_agents_md_block() {
+    let project = tempfile::tempdir().unwrap();
+    let output = run(
+        &["init", "--agent", "opencode", "--no-index"],
+        project.path(),
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let (list, _) = checks(project.path());
+    // OpenCode has no hooks; that is not a warning when it is wired through MCP.
+    assert_eq!(status(&list, "hooks"), "ok");
+    let mcp = list.iter().find(|c| c["name"] == "mcp").unwrap();
+    let detail = mcp["detail"].as_str().unwrap();
+    assert!(detail.contains("opencode.json"), "{detail}");
+    // PATH is isolated here, so the entry is found but `codegraph` is not.
+    assert!(detail.contains("not on PATH"), "{detail}");
+
+    fs::write(project.path().join("AGENTS.md"), "# Team rules\n").unwrap();
+    let (list, _) = checks(project.path());
+    let mcp = list.iter().find(|c| c["name"] == "mcp").unwrap();
+    assert_eq!(mcp["status"], "warn");
+    assert!(mcp["detail"].as_str().unwrap().contains("AGENTS.md"));
+    assert!(mcp["fix"].as_str().unwrap().contains("--agent opencode"));
+
+    fs::write(project.path().join("opencode.json"), "{ nope").unwrap();
+    let (list, code) = checks(project.path());
+    assert_eq!(status(&list, "mcp"), "fail");
+    assert_eq!(code, 1);
+}

@@ -2,6 +2,7 @@
 // ABOUTME: Never writes, never uses the network; each check reports ok/warn/fail plus a one-line fix.
 
 use crate::agent_hooks::{self, Harness};
+use crate::opencode_config;
 use crate::skills::SKILLS;
 use anyhow::Result;
 use rusqlite::{Connection, OpenFlags};
@@ -190,11 +191,19 @@ fn check_hooks(project: &Path) -> Check {
         }
     }
     if configured.is_empty() {
+        if opencode_config::configured(project).is_ok_and(|path| path.is_some()) {
+            return check(
+                "hooks",
+                Status::Ok,
+                "no Claude Code/Codex hooks (OpenCode has none; it is wired through MCP)",
+                None,
+            );
+        }
         return check(
             "hooks",
             Status::Warn,
             "no CodeGraph hooks in this project",
-            Some("codegraph init . --hooks claude|codex|both --no-index"),
+            Some("codegraph init . --agent claude|codex|opencode|all --no-index"),
         );
     }
     check(
@@ -236,7 +245,7 @@ fn check_skills(project: &Path) -> Check {
             "skills",
             Status::Warn,
             format!("{present}/{} review skills installed", SKILLS.len()),
-            Some("codegraph init . --hooks claude --no-index"),
+            Some("codegraph init . --agent claude --no-index"),
         ),
         _ => check(
             "skills",
@@ -259,6 +268,36 @@ fn check_mcp(project: &Path) -> Check {
         .is_ok_and(|t| t.contains("[mcp_servers.codegraph]"))
     {
         found.push(".codex/config.toml");
+    }
+    let opencode = match opencode_config::configured(project) {
+        Ok(path) => path,
+        Err(error) => {
+            return check(
+                "mcp",
+                Status::Fail,
+                format!("opencode: {error:#}"),
+                Some("fix the invalid opencode.json/opencode.jsonc"),
+            );
+        }
+    };
+    if let Some(path) = &opencode {
+        found.push(if path.ends_with("opencode.jsonc") {
+            "opencode.jsonc"
+        } else {
+            "opencode.json"
+        });
+        let agents_md = std::fs::read_to_string(project.join("AGENTS.md")).unwrap_or_default();
+        if !agents_md.contains("<!-- codegraph:begin -->") {
+            return check(
+                "mcp",
+                Status::Warn,
+                format!(
+                    "registered in {} but AGENTS.md has no CodeGraph block for OpenCode",
+                    found.join(", ")
+                ),
+                Some("codegraph init . --agent opencode --no-index"),
+            );
+        }
     }
     if found.is_empty() {
         return check("mcp", Status::Ok, "no MCP registration (optional)", None);
