@@ -29,6 +29,24 @@ impl Repo {
         }
     }
 
+    /// A repo whose root is reached through a symlinked directory, like the
+    /// macOS temp dir (`/var` -> `/private/var`).
+    fn new_via_symlink() -> Repo {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("real");
+        std::fs::create_dir(&real).unwrap();
+        let root = dir.path().join("link");
+        std::os::unix::fs::symlink(&real, &root).unwrap();
+        let conn = Connection::open(root.join("graph.db")).unwrap();
+        conn.execute_batch("CREATE TABLE nodes (id INTEGER PRIMARY KEY);")
+            .unwrap();
+        Repo {
+            _dir: dir,
+            conn,
+            root,
+        }
+    }
+
     fn abs(&self, rel: &str) -> String {
         self.root.join(rel).to_string_lossy().replace('\\', "/")
     }
@@ -407,6 +425,36 @@ fn file_that_vanished_since_the_preview_is_skipped() {
     assert_eq!(result.status, "ok");
     assert_eq!(result.applied, 0);
     assert_eq!(result.edits_skipped, Some(1));
+}
+
+#[test]
+fn vanished_file_under_a_symlinked_root_is_skipped() {
+    let repo = Repo::new_via_symlink();
+    let missing = repo.abs("gone.py");
+    repo.save_preview(
+        "vanished_link",
+        json!([repo.edit(&missing, 1, Some(5), "old_func", "new_func")]),
+        now(),
+    );
+    let result = apply(&repo, "vanished_link", false, 25).unwrap();
+    assert_eq!(result.status, "ok");
+    assert_eq!(result.applied, 0);
+    assert_eq!(result.edits_skipped, Some(1));
+}
+
+#[test]
+fn missing_path_escaping_a_symlinked_root_is_rejected() {
+    let repo = Repo::new_via_symlink();
+    let escaping = repo.abs("missing_dir/../../outside.py");
+    repo.save_preview(
+        "escape_link",
+        json!([repo.edit(&escaping, 1, Some(5), "old_func", "new_func")]),
+        now(),
+    );
+    let error = apply(&repo, "escape_link", false, 25)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("is outside repo root"), "{error}");
 }
 
 // ---------------------------------------------------------------------------

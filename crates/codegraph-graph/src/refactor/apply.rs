@@ -82,26 +82,34 @@ fn now_seconds() -> i64 {
         .unwrap_or(0)
 }
 
-/// `Path.resolve()` with Python's `strict=False`: canonicalize when the path
-/// exists, otherwise normalize it lexically (the CRG's resolve keeps `..` out
-/// without failing on a missing tail).
+/// `Path.resolve()` with Python's `strict=False`: canonicalize the longest
+/// existing prefix (so symlinks in it, like macOS `/var` -> `/private/var`,
+/// resolve the same way as the canonical repo root), then append the missing
+/// tail normalized lexically (the CRG's resolve keeps `..` out without failing
+/// on a missing tail).
 fn resolve_loose(path: &Path) -> std::path::PathBuf {
-    match path.canonicalize() {
-        Ok(resolved) => resolved,
-        Err(_) => {
-            let mut out = std::path::PathBuf::new();
-            for component in path.components() {
-                match component {
-                    std::path::Component::CurDir => {}
-                    std::path::Component::ParentDir => {
-                        out.pop();
-                    }
-                    other => out.push(other.as_os_str()),
-                }
+    if let Ok(resolved) = path.canonicalize() {
+        return resolved;
+    }
+    let (mut out, tail) = path
+        .ancestors()
+        .skip(1)
+        .find_map(|ancestor| {
+            let base = ancestor.canonicalize().ok()?;
+            let tail = path.strip_prefix(ancestor).ok()?;
+            Some((base, tail))
+        })
+        .unwrap_or((std::path::PathBuf::new(), path));
+    for component in tail.components() {
+        match component {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                out.pop();
             }
-            out
+            other => out.push(other.as_os_str()),
         }
     }
+    out
 }
 
 fn open_pending_db(root: &Path) -> anyhow::Result<Connection> {
